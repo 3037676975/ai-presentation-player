@@ -73,7 +73,7 @@ footer {justify-content:center}
 #tips[aria-checked="true"] .toggle {background:var(--mint)}
 #tips[aria-checked="true"] .toggle:before {transform:translateX(1.08rem)}
 #fit .chevron {width:1rem;stroke-width:2.6}
-.showing #viewport {position:fixed;inset:0;z-index:5;background:#09100f;overflow:hidden}
+.showing #viewport {position:fixed;inset:0;z-index:5;background:#000;overflow:hidden}
 .showing #stage {border-radius:0;box-shadow:none}
 #menu,dialog {background:#fff;border:1px solid #e1e9e6;box-shadow:0 1rem 3rem #102c2330;border-radius:1rem;padding:.45rem}
 #menu {position:fixed;z-index:9;min-width:10.8rem}
@@ -139,3 +139,22 @@ h2 {font-size:1.25rem;margin:0}
 .showing :is(header,aside,.heading,footer,#toast,#menu){visibility:hidden}
 .showing #viewport:focus{outline:0}
 .showing #toast{display:none;transition:none}
+
+.toolbar{width:min(90%,38rem)}
+.showing .hotspot-dot{animation:none}
+#viewport:focus{outline:none}
+dialog:has(.editor){width:min(43rem,94vw);padding:1.25rem 1.5rem}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.15fr);gap:1.25rem}
+.page-list{overflow:auto;max-height:20rem;background:#f3f7f6;border-radius:.8rem;padding:.42rem;scrollbar-width:thin}
+.page-row{width:100%;justify-content:flex-start;padding:.7rem .66rem;color:#394541;border-radius:.54rem;font-weight:500;gap:.6rem}
+.page-row[aria-current=page]{background:white;color:#075846;box-shadow:0 1px 5px #102c2317;font-weight:700}
+.page-row small{font-size:.72rem;color:#718580;font-variant-numeric:tabular-nums}
+.page-row[aria-current=page] small{color:#008462}
+.page-row span{overflow:hidden;text-overflow:ellipsis}
+.editor .tabs{margin:.45rem 0 0;gap:.45rem}
+.editor .tabs button{padding:.42rem .72rem}
+.editor .danger{margin-left:auto}
+#panel .edit-status{font-size:.8rem;color:#616f6a;margin:.9rem 0 0;overflow-wrap:anywhere}
+.edit-status .undo{color:#067b62}
+dialog:has(.editor) .actions{border-top:1px solid #edf1ef;padding-top:.92rem;margin-top:.86rem}
+@media(max-width:560px){.editor{grid-template-columns:1fr;gap:.8rem}.page-list{display:flex;max-width:100%;overflow-x:auto}.page-row{width:auto;max-width:12rem;flex:none}.actions{flex-wrap:wrap}}

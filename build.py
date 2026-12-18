@@ -1,5 +1,6 @@
 """Pack the player and all local assets into a portable offline document."""
 import base64
+import json
 import re
 from pathlib import Path
 
@@ -16,6 +17,7 @@ def pack_asset(match):
 
 page = read("index.html").replace("/* STYLE */", read("player.css"))
 page = page.replace("/* PPTX */", read("pptx.js")).replace("/* PLAYER */", read("frame.js") + "\n" + read("player.js"))
+page = page.replace('/* EXAMPLE_STYLES */',json.dumps(read('examples.css')))
 page = re.sub(r"@art/([a-z]+\.(?:png|webp))", pack_asset, page)
 assert "@art/" not in page
 (out / "Player.html").write_bytes(page.encode("utf-8"))

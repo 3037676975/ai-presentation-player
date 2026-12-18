@@ -11,10 +11,11 @@ const demo = () => ({
 });
 const initial = document.documentElement.cloneNode(true);
 let deck = JSON.parse($('deck').textContent) || demo();
-let at = 0, mode = 'fit', showing = false, hints = true, dirty = false, busy = false;
+let at = 0, showing = false, hints = true, showHints = false, dirty = false, busy = false;
 const slideCache = new Map();
 let warmTimer;
 let autoTimer, toastTimer, menuAnchor, wasFull = false, replaceIndex = -1;
+const visibleHints = () => showing ? showHints : hints;
 const current = () => deck.pages[at];
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -86,7 +87,7 @@ function story(p) {
     panel('面具的眼睛');
     para('把视线放在双眼和眉弓上。突出的眼部与压低的眉线，让平面的轮廓有了强烈的空间感。');
     actions(button('返回画面',closeDialog,'primary'));
-  },hints?'hint':'');
+  },visibleHints()?'hint':'');
   div.append(ill,el('label','',second?'古蜀文明   /   遗址':'古蜀文明   /   器物'),el('h3','',headline),el('p','',explain),action);
   return div;
 }
@@ -128,12 +129,12 @@ function layout() {
   const box = $('viewport'), stage = $('stage');
   const ratio = current().ratio || 16/9;
   const width = box.clientWidth, height = box.clientHeight;
-  const factor = showing || mode==='fit' ? Math.min(width, height*ratio) : mode==='width' ? width : 1280;
+  const factor = Math.min(width, height*ratio);
   stage.style.width = factor + 'px';
   stage.style.height = (factor/ratio) + 'px';
   box.style.justifyContent = factor>width+1 ? 'flex-start':'center';
   box.style.alignItems = factor/ratio>height+1 ? 'flex-start':'center';
-  box.style.overflow = (showing||mode==='fit')?'hidden':'auto';
+  box.style.overflow = 'hidden';
 }
 function go(i, force=false) {
   if (i<0 || i>=deck.pages.length) {
@@ -188,7 +189,8 @@ async function play(automatic=false) {
   wasFull = !!document.fullscreenElement;
   closeMenu();
   clearTimeout(toastTimer);$('toast').classList.remove('visible');
-  showing=true; document.body.classList.add('showing');
+  showing=true;showHints=false;document.body.classList.add('showing');
+  syncHints();
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=true);
   $('viewport').focus({preventScroll:true});
   layout();
@@ -201,17 +203,17 @@ async function play(automatic=false) {
 }
 function stop() {
   if (!showing) return;
-  showing=false; stopAuto();
+  showing=false; stopAuto();syncHints();
   document.body.classList.remove('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=false);
-  if (!wasFull && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   $('viewport').scrollTo(0,0);
   layout();
 }
 document.addEventListener('fullscreenchange',()=>{
   if (!document.fullscreenElement && showing) stop();
   requestAnimationFrame(layout);
-  $('full').querySelector('span').textContent=document.fullscreenElement?'退出全屏':'全屏';
+  $('full').querySelector('span').textContent=document.fullscreenElement?'退出全屏':'全屏预览';
   layout();
 });
 $('stage').onclick=e=>{
@@ -227,7 +229,7 @@ $('stage').ontouchend=e=>{
   if (Math.abs(dx)>65) {e.preventDefault(); dx>0?prev():next();}
 };
 function closeDialog() { $('modal').close(); }
-$('modal').addEventListener('close',()=>{if(!$('modal').open) releasePreviews($('panel'))});
+$('modal').addEventListener('close',()=>{if(!$('modal').open) {releasePreviews($('panel'));$('panel').replaceChildren()}});
 function panel(title) {
   stopAuto(); closeMenu();
   $('modal').querySelector('h2').textContent=title;
@@ -247,38 +249,105 @@ function catalog() {
   $('panel').querySelector('.selected').scrollIntoView({block:'nearest'});
 }
 function edit() {
+  if (busy) return;
+  // Keep content strings shared. Mutations affect only this dialog until applied.
+  const draft=deck.pages.map(p=>({...p}));
+  let index=at, loading=false;
   panel('修改演示');
+  const editor=el('div','editor');
+  const info=el('div','edit-info');
+  const rows=el('div','page-list');
   const field=(text,value,tag='input')=>{
     const label=el('label','',text), input=el(tag);
-    input.maxLength=tag==='input'?80:1000;input.value=value;
-    label.append(input);$('panel').append(label);return input;
+    input.maxLength=tag==='input'?80:1000;
+    input.value=value;
+    label.append(input);info.append(label);return input;
   };
-  const title=field('演示名称',deck.title), name=field('第 '+(at+1)+' 页名称',current().name);
-  const notes=field('讲解备注（仅预览时查看）',current().notes || '','textarea');
-  const save=()=>{
-    deck.title=title.value.trim()||deck.title;
-    current().name=name.value.trim()||current().name;
-    current().notes=notes.value.trim();
+  const title=field('演示名称',deck.title);
+  const name=field('页面名称',current().name);
+  const notes=field('讲解备注',current().notes||'','textarea');
+  notes.rows=3;notes.placeholder='仅在预览时查看';
+  const bar=el('div','tabs');
+  const status=el('p','edit-status','修改仅在应用后生效，另存为 HTML 可保留修改。');
+  status.role='status';
+  const savePage=()=>{
+    draft[index].name=name.value.trim()||draft[index].name;
+    draft[index].notes=notes.value.trim();
+  };
+  const select=(i)=>{
+    if (loading || i===index) return;
+    savePage();index=i;render();
+  };
+  const move=delta=>{
+    savePage();
+    const target=index+delta;
+    if (!draft[target]) return;
+    draft.splice(target,0,draft.splice(index,1)[0]);
+    index=target;render();
+  };
+  const earlier=button('上移',()=>move(-1)), later=button('下移',()=>move(1));
+  const picker=el('input');picker.type='file';picker.accept=$('picker').accept;picker.hidden=true;
+  const replace=button('替换此页',()=>{picker.value='';picker.click()});
+  picker.onchange=async()=>{
+    if (!picker.files.length || loading) return;
+    savePage();loading=true;
+    status.textContent='正在读取替换文件…';
+    for (const b of editor.parentNode.querySelectorAll('button:not(.cancel)')) b.disabled=true;
+    try {
+      const {pages}=await parseFiles([...picker.files]);
+      if (pages.length!==1) throw Error('请选择单页文件。多页演示可用「更多 → 追加页面」。');
+      draft[index]={...pages[0],notes:draft[index].notes};
+      status.textContent='已替换第 '+(index+1)+' 页，点击应用后生效。';
+    } catch(e) {status.textContent=e.message||'无法读取文件'}
+    finally {
+      loading=false;
+      if (editor.isConnected && $('modal').open) {
+        for(const b of editor.parentNode.querySelectorAll('button')) b.disabled=false;
+        render();
+      }
+    }
+  };
+  const remove=button('删除此页',()=>{
+    if (draft.length<2) return;
+    const removed=draft.splice(index,1)[0];
+    const position=index;
+    index=Math.min(index,draft.length-1);
+    render();
+    status.replaceChildren('已删除「'+removed.name+'」 ',button('撤销',()=>{
+      savePage();draft.splice(position,0,removed);index=position;render();
+      status.textContent='已撤销删除。';
+    },'undo'));
+  },'danger');
+  bar.append(earlier,later,replace,remove,picker);
+  info.append(bar);
+  editor.append(rows,info);
+  $('panel').append(editor,status);
+  const apply=exportFile=>{
+    if (loading) return;
+    savePage();
+    deck={title:title.value.trim()||deck.title,pages:draft};
     dirty=true;
+    closeDialog();refresh(index);
+    if (exportFile) saveDeck();
+    else toast('已应用修改，可通过「分享」另存为 HTML');
   };
-  const row=el('div','tabs');
-  for(const dir of [-1,1]) {
-    const move=button(dir<0?'前移一页':'后移一页',()=>{
-      save();
-      const dest=at+dir;
-      deck.pages.splice(dest,0,deck.pages.splice(at,1)[0]);
-      refresh(dest);edit();
-    });
-    move.disabled=!deck.pages[at+dir];row.append(move);
+  actions(button('取消',closeDialog,'cancel'),button('另存为 HTML',()=>apply(true)),button('应用修改',()=>apply(false),'primary'));
+  function render() {
+    name.value=draft[index].name;
+    notes.value=draft[index].notes||'';
+    earlier.disabled=index===0;later.disabled=index===draft.length-1;
+    remove.disabled=draft.length===1;
+    rows.replaceChildren(...draft.map((p,i)=>{
+      const row=button('',()=>select(i),'page-row');
+      row.title=p.name;row.setAttribute('aria-current',i===index?'page':'false');
+      row.append(el('small','',String(i+1).padStart(2,'0')),el('span','',p.name));
+      return row;
+    }));
+    rows.children[index].scrollIntoView({block:'nearest'});
   }
-  const remove=button('删除此页',()=>confirmAction('删除此页','将从当前演示中移除这一页，原文件保持不变。','删除',()=>{
-    deck.pages.splice(at,1);dirty=true;refresh(Math.min(at,deck.pages.length-1));
-  }),'danger');
-  remove.disabled=deck.pages.length<=1;
-  row.append(button('替换此页',()=>{save();closeDialog();refresh(at);pick(at)}),remove);
-  $('panel').append(row);
-  para('编辑只影响本次演示。可通过「分享」保存为独立 HTML，保留名称、顺序和备注。');
-  actions(button('取消',closeDialog),button('应用修改',()=>{save();closeDialog();refresh(at);toast('已应用修改，可通过分享导出')},'primary'));
+  name.oninput=()=>{rows.children[index].lastElementChild.textContent=name.value.trim()||draft[index].name};
+  render();
+  title.focus({preventScroll:true});
 }
 function deckHTML() {
   const doc=initial.cloneNode(true);
@@ -303,13 +372,13 @@ function share() {
 }
 function help() {
   panel('操作指南');
-  for (const [label,key] of [['选择演示文件','Ctrl + O'],['翻页','←  →  /  空格'],['首尾页','Home  /  End'],['开始放映','F5'],['退出放映','Esc'],['页面目录','G'],['导出离线演示','Ctrl + S']]) {
+  for (const [label,key] of [['选择演示文件','Ctrl + O'],['翻页','←  →  /  空格'],['首尾页','Home  /  End'],['开始放映','F5'],['退出放映','Esc'],['交互圆点','H'],['页面目录','G'],['导出离线演示','Ctrl + S']]) {
     const row=el('div','row');row.append(el('span','',label),el('kbd','',key));$('panel').append(row);
   }
   para('全屏放映时隐藏工具栏。按方向键或空格翻页，按 G 查看目录，按 Esc 退出放映。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 支持基础文字、图片和部分形状。排版、图表、音视频与动画可能缺失。精确展示请从 PowerPoint 导出 PNG 序列。');
-  para('AI 演示实验室 · Windows 播放器 0.2.1');
+  para('AI 演示实验室 · Windows 播放器 0.2.2');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -329,7 +398,7 @@ function menu(id,items) {
   node.hidden=false;
   const r=anchor.getBoundingClientRect();
   node.style.left=Math.max(8,Math.min(innerWidth-node.offsetWidth-8,r.right-node.offsetWidth))+'px';
-  node.style.top=(id==='fit'?r.top-node.offsetHeight-12:r.bottom+10)+'px';
+  node.style.top=(r.bottom+10)+'px';
   node.firstElementChild.focus({preventScroll:true});
 }
 document.addEventListener('pointerdown',e=>{
@@ -342,17 +411,25 @@ $('more').onclick=()=>menu('more',[
   ['打开内置示例',()=>confirmAction('打开内置示例','当前演示将被替换，请先导出需要保留的修改。','打开',()=>{dirty=false;deck=demo();refresh()})],
   ['操作指南',help,'?']
 ]);
-$('fit').onclick=()=>menu('fit',[['fit','适应窗口'],['width','适应宽度'],['actual','原始尺寸']].map(([key,label])=>[
-  label,()=>{mode=key;$('fit').querySelector('span').textContent=label;layout()},mode===key?'✓':''
-]));
-$('tips').onclick=()=>{
-  hints=!hints;$('tips').setAttribute('aria-checked',String(hints));
-  $('stage').classList.toggle('no-hints',!hints);
-  $('stage').querySelectorAll('.story button').forEach(b=>b.classList.toggle('hint',hints));
-  sendState(slideCache.get(current()));
-  toast(hints?'点击画面中的绿色圆点进行交互':'已隐藏交互圆点',1400);
+function syncHints() {
+  const on=visibleHints();
+  $('tips').setAttribute('aria-checked',String(hints));
+  $('stage').classList.toggle('no-hints',!on);
+  $('stage').querySelectorAll('.story button').forEach(b=>b.classList.toggle('hint',on));
+  for (const layer of slideCache.values()) sendState(layer);
+}
+function toggleHints() {
+  if (showing) showHints=!showHints;
+  else hints=!hints;
+  syncHints();
+}
+$('tips').onclick=toggleHints;
+$('full').onclick=async()=>{
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { toast('暂时无法进入全屏预览'); }
 };
-$('full').onclick=()=>{ if (showing) stop(); else play(); };
 $('edit').onclick=edit;$('play').onclick=()=>play();$('share').onclick=share;
 $('prev').onclick=prev;$('next').onclick=next;$('page').onclick=$('catalog').onclick=catalog;
 document.querySelector('[data-do=close]').onclick=closeDialog;
@@ -360,7 +437,7 @@ function keyAction(key) {
   if ($('modal').open) return false;
   if (menuAnchor && key==='Escape') {closeMenu();return true}
   const action=({__proto__:null,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,ArrowRight:next,ArrowDown:next,PageDown:next,
-    ' ':next,Home:()=>go(0),End:()=>go(deck.pages.length-1),Escape:stop,F5:()=>play(),g:catalog,G:catalog,'?':help})[key];
+    ' ':next,Home:()=>go(0),End:()=>go(deck.pages.length-1),Escape:()=>{if(showing) stop();else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})},F5:()=>play(),h:toggleHints,H:toggleHints,g:catalog,G:catalog,'?':help})[key];
   if (typeof action==='function') {action();return true}
   return false;
 }
@@ -379,7 +456,7 @@ window.addEventListener('message',e=>{
   const frame=slideCache.get(current())?.querySelector('iframe');
   if (!frame || e.source!==frame.contentWindow) return;
   if (showing && !$('modal').open && e.data?.playerBlankClick) {next();return}
-  if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Home','End','g','G'].includes(e.data?.playerKey))
+  if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Home','End','g','G','h','H'].includes(e.data?.playerKey))
     keyAction(e.data.playerKey);
 });
 function pick(target=-1) {
@@ -400,14 +477,9 @@ function dataURL(blob) {
     reader.onerror=()=>reject(new Error('读取文件失败'));reader.readAsDataURL(blob);
   });
 }
-async function loadFiles(files,target) {
-  if (!files.length || busy) return;
-  if (target===-1 && dirty) return confirmAction('替换当前演示','当前修改将被替换，请先导出需要保留的内容。','继续导入',()=>loadFiles(files,-3));
+async function parseFiles(files) {
   if (files.length>150 || files.reduce((v,f)=>v+f.size,0)>100*1024*1024)
-    return toast('每次最多导入 150 个文件，合计不超过 100 MB。');
-  busy=true;
-  try {
-    toast('正在读取本地文件…',120000);
+    throw Error('每次最多导入 150 个文件，合计不超过 100 MB。');
     const pages=[];let ppt=false, savedTitle='';
     for (const file of files) {
       const name=file.name.replace(/\.[^.]+$/,'');
@@ -430,6 +502,15 @@ async function loadFiles(files,target) {
       } else throw new Error('请导入 HTML、PPTX、PNG、JPG、WebP 或 GIF 文件。');
     }
     if (!pages.length) throw new Error('没有找到可预览的页面。');
+    return {pages,ppt,savedTitle};
+}
+async function loadFiles(files,target) {
+  if (!files.length || busy) return;
+  if (target===-1 && dirty) return confirmAction('替换当前演示','当前修改将被替换，请先导出需要保留的内容。','继续导入',()=>loadFiles(files,-3));
+  busy=true;
+  try {
+    toast('正在读取本地文件…',120000);
+    const {pages,ppt,savedTitle}=await parseFiles(files);
     if(pages.length+(target===-2||target>=0?deck.pages.length-(target>=0?1:0):0)>200)
       throw new Error('单个演示最多支持 200 页。');
     let start=0;

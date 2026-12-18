@@ -29,6 +29,11 @@
     assert(getComputedStyle($('next')).visibility==='visible','preview pager did not return');
     go(0);
     $('edit').click();
+    assert(!$('fit') && $('panel').querySelectorAll('.page-row').length===3,'page management');
+    $('panel').querySelectorAll('.tabs button')[1].click();
+    $('panel').querySelector('.cancel').click();
+    assert(at===0 && !dirty && current().kind==='cover','cancel moved page');
+    $('edit').click();
     const title='展示 & 测试 <标签>';
     $('panel').querySelector('input').value=title;
     $('panel').querySelector('.primary').click();

@@ -1,0 +1,15 @@
+/* The two sample decks carry rounded artboards. Let the host frame set the corners. */
+body.clean #screen :is(#canvas,#stage,.slide),body.full #screen :is(#canvas,.slide),body.showing #screen :is(#stage,.slide) {
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+body:is(.clean,.full,.showing) #screen .slide::after{display:none!important}
+body.clean{background:#000!important}
+/* Mask only the thin green registration strips on the three original bitmap plates. */
+#screen #canvas .slide .painting{clip-path:inset(2px 2px 2.1px)!important}
+#screen #canvas .slide.gallery .bleed{inset:-6px!important;width:calc(100% + 12px)!important;height:calc(100% + 12px)!important}
+#screen #canvas .slide.history .bleed{inset:-5px!important;width:calc(100% + 10px)!important;height:calc(100% + 10px)!important;object-position:center!important}
+#screen #canvas .cover .bleed{object-position:50% -4px!important}
+#screen #canvas .cover .reflection{object-position:center calc(100% + 4px)!important}
+#screen #canvas .gallery .museum{left:auto;right:13px;width:91px}
+#screen #canvas .gallery .museum span{position:absolute;left:50%;width:194px;font-size:12px;letter-spacing:1.45px;line-height:16px;transform-origin:top center;transform:translateX(-50%) scale(.44)}

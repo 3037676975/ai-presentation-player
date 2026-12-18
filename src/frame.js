@@ -66,6 +66,12 @@ function slideRuntime(preview,handlesNavigation) {
     schedule();
   });
   window.addEventListener('keydown',e=>{
+    if (!active || !['h','H'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey ||
+        e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if (!e.repeat) parent.postMessage({playerKey:e.key},'*');
+  },true);
+  window.addEventListener('keydown',e=>{
     if (!active || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey ||
         e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) ||
         (e.key===' ' && e.target.matches?.(controls))) return;
@@ -91,13 +97,17 @@ function htmlFrame(p,preview=false) {
   const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
   // Keep the closing tag out of the enclosing offline player's script.
   const handlesNavigation=p.src.includes('playerKey');
+  // Also repair previously exported copies of our decks, keeping the user's file intact.
+  const legacy=(p.src.includes('window.ShuPosters=')||p.src.includes('window.citrusSources=')) &&
+    !p.src.includes('player-example-style');
+  const extraStyle=legacy ? '<style>'+ /* EXAMPLE_STYLES */ +'</style>' : '';
   frame.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+
-    '<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+')<'+'/script>'+p.src;
+    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+')<'+'/script>'+p.src;
   return frame;
 }
 function sendState(layer) {
   const f=layer.querySelector('iframe');
-  f?.contentWindow?.postMessage({type:'player-state',active:!layer.inert,hints},'*');
+  f?.contentWindow?.postMessage({type:'player-state',active:!layer.inert,hints:visibleHints()},'*');
 }
 const scaledPreviews=new ResizeObserver(entries=>{
   for(const e of entries) {
