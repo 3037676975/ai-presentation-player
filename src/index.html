@@ -59,7 +59,7 @@
       <button id="catalog" data-icon="list">目录</button>
       <button id="more" data-icon="more" aria-expanded="false">更多</button>
       <button id="edit" class="outline" data-icon="pen">修改演示</button>
-      <button id="play" class="primary" data-icon="play" title="从当前页放映 (F5)，按 Esc 退出">开始放映</button>
+      <button id="play" class="primary" data-icon="play" title="从当前页放映 (Shift+F5)，按 Esc 退出">开始放映</button>
     </nav>
   </header>
   <aside>
@@ -101,6 +101,7 @@
 </div>
 <div id="menu" hidden></div>
 <dialog id="modal"><div class="modalhead"><h2></h2><button data-do="close" data-icon="close" aria-label="关闭"></button></div><div id="panel"></div></dialog>
+<div id="curtain" hidden></div><output id="jump" hidden></output>
 <div id="toast" role="status"></div><div id="drop" hidden>松开鼠标导入演示</div>
 <input type="file" id="picker" hidden multiple accept=".html,.htm,.pptx,.png,.jpg,.jpeg,.webp,.gif">
 <script id="bundled" type="application/json">/* BUNDLED_DECKS */</script>

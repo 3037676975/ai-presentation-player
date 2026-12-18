@@ -23,10 +23,15 @@ const {pathToFileURL}=require('node:url');
       assert.ok(result,'missing artwork');
     };
     assert.equal(await page.locator('.example-card').count(),2);
-    for (const key of ['Sanxingdui','Citrus']) await checkPicture(frame('[data-example='+key+'] iframe'));
-    for (const key of ['Sanxingdui','Citrus']) {
-      await page.locator('[data-example='+key+'] .example-cover').screenshot({path:'test-out/'+key+'-poster.png'});
-    }
+    const posters=async()=>{
+      const cards=page.locator('.example-cover');
+      assert.equal(await cards.count(),2);
+      assert.ok(await cards.evaluateAll(async images=>{
+        await Promise.all(images.map(i=>i.decode()));
+        return images.every(i=>i.naturalWidth>400 && i.naturalHeight>220);
+      }));
+    };
+    await posters();
     await page.screenshot({path:'test-out/MyFiles.png'});
     await page.click('[data-example=Citrus]');
     await checkPicture(live);
@@ -55,6 +60,71 @@ const {pathToFileURL}=require('node:url');
     assert.ok(await page.locator('#next').isVisible());
     await page.click('#full');
     await page.waitForFunction(()=>!document.fullscreenElement);
+    // Check real wheel events inside both sandboxed pages and the parent player.
+    await checkPicture(live);
+    await page.mouse.move(862,425);
+    await page.mouse.wheel(0,120);
+    await page.waitForFunction(()=>at===1);
+    await checkPicture(live);
+    await page.mouse.wheel(0,-120);
+    await page.waitForFunction(()=>at===0);
+    await page.click('#next');
+    await page.keyboard.press('Shift+F5');
+    await page.waitForFunction(()=>showing && !!document.fullscreenElement && at===1);
+    await checkPicture(live);
+    await page.mouse.move(665,469);
+    await page.mouse.wheel(0,120);
+    await page.waitForFunction(()=>at===2);
+    await checkPicture(live);
+    await page.mouse.wheel(0,-120);
+    await page.waitForFunction(()=>at===1);
+    await page.keyboard.press('b');
+    await page.waitForFunction(()=>!$('curtain').hidden && $('curtain').dataset.color==='black');
+    await page.keyboard.press('w');
+    await page.waitForFunction(()=>!$('curtain').hidden && $('curtain').dataset.color==='white');
+    await page.keyboard.press('w');
+    await page.waitForFunction(()=>$('curtain').hidden);
+    await page.keyboard.press('3');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>at===2);
+    await page.keyboard.press('Backspace');
+    await page.waitForFunction(()=>at===1);
+    await page.keyboard.press('Control+p');
+    await page.waitForSelector('.ink-sheet.drawing');
+    await page.mouse.move(435,300);await page.mouse.down();
+    await page.mouse.move(710,433,{steps:10});await page.mouse.up();
+    assert.equal(await page.locator('.ink-sheet path').count(),1);
+    assert.equal(await page.evaluate(()=>at),1);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('n');await page.waitForFunction(()=>at===2);
+    await page.keyboard.press('p');await page.waitForFunction(()=>at===1);
+    assert.equal(await page.locator('.ink-sheet path').count(),1);
+    await page.keyboard.press('e');
+    assert.equal(await page.locator('.ink-sheet').count(),0);
+    await page.keyboard.press('Escape');await page.waitForFunction(()=>!showing && !document.fullscreenElement);
+    await page.keyboard.press('F5');
+    await page.waitForFunction(()=>showing && at===0);
+    await page.keyboard.press('Escape');await page.waitForFunction(()=>!showing && !document.fullscreenElement);
+    await page.click('#myFiles');await page.waitForSelector('.recent-open');
+    await page.click('#clearHistory');await page.click('#panel .primary');
+    await page.waitForSelector('.empty-history');
+    const scrollable='<div style="height:240px;overflow:auto" id="local"><p style="height:1500px">scroll here</p></div>';
+    await page.setInputFiles('#picker',[
+      {name:'scroll.html',mimeType:'text/html',buffer:Buffer.from(scrollable)},
+      {name:'other.html',mimeType:'text/html',buffer:Buffer.from('<p>Next</p>')}
+    ]);
+    await page.waitForFunction(()=>!busy && deck.pages.length===2);
+    await live.locator('#local').hover();
+    await page.mouse.wheel(0,120);
+    await live.locator('#local').evaluate(async el=>{
+      for(let i=0;i<60 && el.scrollTop===0;i++) await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(!el.scrollTop)throw Error('local scrolling did not work');
+    });
+    assert.equal(await page.evaluate(()=>at),0);
+    await page.click('#catalog');await page.mouse.wheel(0,120);
+    assert.equal(await page.evaluate(()=>at),0);
+    await page.keyboard.press('Escape');await page.waitForFunction(()=>!$('modal').open);
+    console.log('Wheel, local scroll, F5, Shift+F5, jump, blank screen and pen passed');
     for(const [name,count] of [['Sanxingdui',3],['Citrus',4]]) {
       await page.setInputFiles('#picker','examples/output/'+name+'.html');
       await page.waitForFunction(n=>!busy && !source.sample && deck.pages.length===n && current().kind==='html',count);
@@ -115,8 +185,11 @@ const {pathToFileURL}=require('node:url');
     await page.reload();
     await page.waitForSelector('.recent-open');
     assert.equal(await page.locator('.recent-open').count(),2);
-    for(const key of ['Sanxingdui','Citrus']) await checkPicture(frame('[data-example='+key+'] iframe'));
+    await posters();
     await page.screenshot({path:'test-out/Recent.png'});
+    await page.setViewportSize({width:760,height:630});
+    await page.screenshot({path:'test-out/Compact.png'});
+    await page.setViewportSize({width:1440,height:900});
     await page.locator('.recent-open').first().click();
     await page.waitForFunction(()=>deck?.pages.length===4 && at===1);
     await checkPicture(live);

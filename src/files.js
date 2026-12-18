@@ -5,9 +5,9 @@ bundled?.remove();
 const recentLimit=20;
 let source=null, currentRecord=null, database, pendingHistory=Promise.resolve(), shelfVersion=0;
 const localFallback=new Map();
-function sampleDeck(id,firstOnly=false) {
+function sampleDeck(id) {
   const template=library.templates[id];
-  const pages=firstOnly?template.pages.slice(0,1):template.pages;
+  const pages=template.pages;
   return {...template,pages:pages.map(p=>({...p,src:p.src.replace(/@@([\w.-]+)@@/g,(_,key)=>library.assets[key])}))};
 }
 function openDB() {
@@ -69,7 +69,7 @@ async function fingerprint(files) {
 function recordPlay() {
   if (!library || !source) return;
   const row={...source,title:deck.title,count:deck.pages.length,at,time:Date.now()};
-  const snapshot=row.sample?null:deck;
+  const snapshot=row.sample?null:{title:deck.title,pages:deck.pages.slice()};
   currentRecord=row;
   queueHistory(async()=>{
     try {
@@ -109,7 +109,6 @@ function acceptOpen(action) {
 }
 function showWorkspace() {
   shelfVersion++;
-  releasePreviews($('examples'));$('examples').replaceChildren();
   $('files').hidden=true;$('shell').hidden=false;
   if (deck) {
     layout();
@@ -173,18 +172,18 @@ async function renderHistory() {
 function showFiles() {
   if (!library || showing || busy) return;
   closeMenu();stopAuto();
+  clearTimeout(toastTimer);$('toast').classList.remove('visible');
   $('files').hidden=false;$('shell').hidden=true;
   $('backToDeck').hidden=!deck;
   for (const layer of slideCache.values()) sendState(layer);
-  releasePreviews($('examples'));$('examples').replaceChildren();
-  for(const id of Object.keys(library.templates)){
-    const sample=sampleDeck(id,true),count=library.templates[id].pages.length;
+  if (!$('examples').children.length) for(const id of Object.keys(library.templates)){
+    const sample=library.templates[id],count=sample.pages.length;
     const tile=button('',()=>openExample(id),'example-card');
     tile.dataset.example=id;
-    const holder=el('span','html-mini example-cover');
-    holder.page=sample.pages[0];
-    holder.style.aspectRatio=String(holder.page.ratio);
-    visiblePreviews.observe(holder);
+    const holder=el('img','example-cover');
+    holder.src=library.posters[id];
+    holder.alt='';
+    holder.draggable=false;
     const label=el('span','example-label');
     label.append(el('strong','',sample.title),el('span','',count+' 页 · HTML'));
     tile.append(holder,label);$('examples').append(tile);

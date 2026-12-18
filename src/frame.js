@@ -1,7 +1,7 @@
 'use strict';
 // This function runs in an opaque-origin iframe. It must be self-contained.
-function slideRuntime(preview,handlesNavigation) {
-  let active=false, hints=false, root, pending=false;
+function slideRuntime(preview,handlesNavigation,wheelDelta) {
+  let presenting=false, active=false, hints=false, root, pending=false;
   const controls='button:not(:disabled),[role="button"],a[href],[onclick],[data-hotspot]';
   function mark() {
     pending=false;
@@ -47,10 +47,15 @@ function slideRuntime(preview,handlesNavigation) {
   }
   window.addEventListener('message',e=>{
     if (e.source!==parent || e.data?.type!=='player-state') return;
-    active=e.data.active; hints=e.data.hints;
+    active=e.data.active; hints=e.data.hints;presenting=e.data.showing;
     if (!active) document.querySelectorAll('audio,video').forEach(m=>m.pause());
     schedule();
   });
+  window.addEventListener('wheel',e=>{
+    if(!active) return;
+    const delta=wheelDelta(e);
+    if(delta) {e.preventDefault();parent.postMessage({playerWheel:delta},'*')}
+  },{passive:false});
   window.addEventListener('load',()=>{
     root=document.createElement('div');
     root.style.cssText='all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;';
@@ -65,19 +70,27 @@ function slideRuntime(preview,handlesNavigation) {
     document.fonts.ready.then(schedule);
     schedule();
   });
+  function typing(e) {
+    return e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) ||
+      !!document.querySelector('dialog[open]');
+  }
   window.addEventListener('keydown',e=>{
-    if (!active || !['h','H'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey ||
-        e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (!active || typing(e) || e.metaKey || e.altKey) return;
+    let key=e.key;
+    if (presenting && e.ctrlKey && /^[apbw]$/i.test(key)) {
+      key=/^[ap]$/i.test(key)?'Ctrl+'+key.toLowerCase():key;
+    } else if(e.ctrlKey || !['h','H','F5'].includes(key)) return;
+    if(key==='F5' && e.shiftKey)key='Shift+F5';
     e.preventDefault();e.stopImmediatePropagation();
-    if (!e.repeat) parent.postMessage({playerKey:e.key},'*');
+    if(!e.repeat)parent.postMessage({playerKey:key},'*');
   },true);
   window.addEventListener('keydown',e=>{
-    if (!active || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey ||
-        e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) ||
-        (e.key===' ' && e.target.matches?.(controls))) return;
-    if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Home','End','g','G'].includes(e.key)) {
+    if (!active || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || typing(e) ||
+        ([' ','Enter'].includes(e.key) && e.target.matches?.(controls+':focus-visible'))) return;
+    if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','Home','End','g','G','?'].includes(e.key) ||
+        (presenting && (/^[0-9bwenp]$/i.test(e.key) || ['Enter','Backspace'].includes(e.key)))) {
       e.preventDefault();
-      parent.postMessage({playerKey:e.key},'*');
+      if(!e.repeat || !/^[bwe]$/i.test(e.key)) parent.postMessage({playerKey:e.key},'*');
     }
   });
   // Pages with a playerKey bridge already own their click navigation.
@@ -102,12 +115,12 @@ function htmlFrame(p,preview=false) {
     !p.src.includes('player-example-style');
   const extraStyle=legacy ? '<style>'+ /* EXAMPLE_STYLES */ +'</style>' : '';
   frame.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+
-    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+')<'+'/script>'+p.src;
+    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+','+wheelDelta.toString()+')<'+'/script>'+p.src;
   return frame;
 }
 function sendState(layer) {
   const f=layer.querySelector('iframe');
-  f?.contentWindow?.postMessage({type:'player-state',active:!layer.inert && !$('shell').hidden,hints:visibleHints()},'*');
+  f?.contentWindow?.postMessage({type:'player-state',showing,active:!layer.inert && !$('shell').hidden,hints:visibleHints()},'*');
 }
 const scaledPreviews=new ResizeObserver(entries=>{
   for(const e of entries) {

@@ -53,4 +53,7 @@ for stem in ('Sanxingdui', 'Citrus'):
 
 # Only package assets used by the playable pages, not unrelated template data.
 needed = set(re.findall(r'@@([A-Za-z0-9.-]+)@@', pack(templates)))
-bundle = pack(dict(templates=templates, assets={k:assets[k] for k in sorted(needed)}))
+# Small captures of the actual rendered covers keep the home screen script-free.
+posters = {key: 'data:image/png;base64,' + base64.b64encode(
+    (here / 'posters' / (key + '.png')).read_bytes()).decode() for key in templates}
+bundle = pack(dict(templates=templates, assets={k:assets[k] for k in sorted(needed)}, posters=posters))

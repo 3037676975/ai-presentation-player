@@ -91,7 +91,14 @@
     assert(deck.pages.length===2&&current().name==='预览2'&&deck.pages[1].name==='预览1','PPTX slide order');
     assert(current().src.startsWith('data:image/'),'PPTX image');
     await loadFiles([saved],-3);
-    await play();next();stop();
+    await play();
+    $('viewport').dispatchEvent(new WheelEvent('wheel',{deltaY:120,cancelable:true}));
+    assert(at===1,'wheel next in native player');
+    $('viewport').dispatchEvent(new WheelEvent('wheel',{deltaY:-120,cancelable:true}));
+    assert(at===0,'wheel previous in native player');
+    keyAction('2');keyAction('Enter');
+    assert(at===1,'jump in native player');
+    stop();
     await pendingHistory;
     assert((await historyList())[0]?.at===1,'did not save last position');
     document.body.dataset.testResult='passed';

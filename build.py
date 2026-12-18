@@ -18,7 +18,7 @@ def pack_asset(match):
 
 page = read("index.html").replace("/* STYLE */", read("player.css") + "\n" + read("files.css"))
 page = page.replace("/* PPTX */", read("pptx.js"))
-page = page.replace("/* PLAYER */", "\n".join(read(name) for name in ("frame.js","files.js","player.js")))
+page = page.replace("/* PLAYER */", "\n".join(read(name) for name in ("frame.js","files.js","present.js","player.js")))
 page = page.replace('/* EXAMPLE_STYLES */',json.dumps(read('examples.css')))
 page = re.sub(r"@art/([a-z]+\.(?:png|webp))", pack_asset, page)
 assert "@art/" not in page

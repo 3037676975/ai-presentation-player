@@ -157,3 +157,7 @@ dialog:has(.editor){width:min(43rem,94vw);padding:1.25rem 1.5rem}
 .edit-status .undo{color:#067b62}
 dialog:has(.editor) .actions{border-top:1px solid #edf1ef;padding-top:.92rem;margin-top:.86rem}
 @media(max-width:560px){.editor{grid-template-columns:1fr;gap:.8rem}.page-list{display:flex;max-width:100%;overflow-x:auto}.page-row{width:auto;max-width:12rem;flex:none}.actions{flex-wrap:wrap}}
+#curtain{position:fixed;inset:0;z-index:15;cursor:none}
+#jump{position:fixed;bottom:4vh;right:3vw;z-index:14;background:#101915dc;color:white;font-size:1rem;padding:.5rem .96rem;border-radius:.6rem;pointer-events:none}
+.ink-sheet{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;fill:none;stroke:#ef3333;stroke-linecap:round;stroke-linejoin:round;stroke-width:4}
+.ink-sheet.drawing{cursor:crosshair;touch-action:none;pointer-events:auto}

@@ -171,6 +171,7 @@ function go(i, force=false) {
       slide.append(spot);
     }
   }
+  drawOverlay();
   primeAdjacent();
   $('viewport').scrollTo(0,0);
 }
@@ -197,7 +198,7 @@ async function play(automatic=false) {
 }
 function stop() {
   if (!showing) return;
-  showing=false; stopAuto();syncHints();
+  showing=false;stopAuto();resetPresentation();syncHints();
   document.body.classList.remove('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=false);
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
@@ -210,6 +211,8 @@ document.addEventListener('fullscreenchange',()=>{
   $('full').querySelector('span').textContent=document.fullscreenElement?'退出全屏':'全屏预览';
   layout();
 });
+$('curtain').onclick=()=>screenColor();
+$('viewport').addEventListener('wheel',viewportWheel,{passive:false});
 $('stage').onclick=e=>{
   if (showing && !e.target.closest('button,iframe')) {
     const x=e.clientX-$('stage').getBoundingClientRect().left;
@@ -375,10 +378,10 @@ function share() {
 }
 function help() {
   panel('操作指南');
-  for (const [label,key] of [['选择演示文件','Ctrl + O'],['翻页','←  →  /  空格'],['首尾页','Home  /  End'],['开始放映','F5'],['退出放映','Esc'],['交互圆点','H'],['页面目录','G'],['导出离线演示','Ctrl + S']]) {
+  for (const [label,key] of [['选择演示文件','Ctrl + O'],['下一页','滚轮向下 / → / 空格 / Enter / N'],['上一页','滚轮向上 / ← / 退格 / P'],['首尾页','Home  /  End'],['从第一页放映','F5'],['从当前页放映','Shift + F5'],['跳转到指定页','数字 + Enter'],['黑屏 / 白屏','B / W'],['画笔 / 指针','Ctrl + P / Ctrl + A'],['清除本页笔迹','E'],['退出放映','Esc'],['交互圆点','H'],['页面目录','G'],['导出离线演示','Ctrl + S']]) {
     const row=el('div','row');row.append(el('span','',label),el('kbd','',key));$('panel').append(row);
   }
-  para('全屏放映时隐藏工具栏。按方向键或空格翻页，按 G 查看目录，按 Esc 退出放映。');
+  para('在预览画面或放映画面上滚动鼠标滚轮即可翻页。放映时按 B 或 W 临时遮屏，再按一次恢复。笔迹在退出放映时清除。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 支持基础文字、图片和部分形状。排版、图表、音视频与动画可能缺失。精确展示请从 PowerPoint 导出 PNG 序列。');
   para('AI 演示实验室 · Windows 播放器 0.3.0');
@@ -437,9 +440,10 @@ $('prev').onclick=prev;$('next').onclick=next;$('page').onclick=$('catalog').onc
 document.querySelector('[data-do=close]').onclick=closeDialog;
 function keyAction(key) {
   if ($('modal').open || $('shell').hidden) return false;
+  if (presentationKey(key)) return true;
   if (menuAnchor && key==='Escape') {closeMenu();return true}
   const action=({__proto__:null,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,ArrowRight:next,ArrowDown:next,PageDown:next,
-    ' ':next,Home:()=>go(0),End:()=>go(deck.pages.length-1),Escape:()=>{if(showing) stop();else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})},F5:()=>play(),h:toggleHints,H:toggleHints,g:catalog,G:catalog,'?':help})[key];
+    ' ':next,Home:()=>go(0),End:()=>go(deck.pages.length-1),Escape:()=>{if(showing) stop();else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})},F5:()=>{if(!showing){go(0);play()}},'Shift+F5':()=>play(),h:toggleHints,H:toggleHints,g:catalog,G:catalog,'?':help})[key];
   if (typeof action==='function') {action();return true}
   return false;
 }
@@ -451,21 +455,29 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if (e.ctrlKey || e.metaKey) {
+    if (showing && e.ctrlKey && /^[apbw]$/i.test(e.key)) {
+      e.preventDefault();
+      if (!e.repeat) keyAction(/^[ap]$/i.test(e.key)?'Ctrl+'+e.key.toLowerCase():e.key);
+      return;
+    }
     if (!showing && ['o','s'].includes(e.key.toLowerCase())) {
       e.preventDefault();e.key.toLowerCase()==='o'?pick():share();
     }
     return;
   }
   if (e.key===' ' && e.target.matches('button:focus-visible') && !showing) return;
-  if (keyAction(e.key)) e.preventDefault();
+  if (e.repeat && /^[hbwe]$/i.test(e.key)) return;
+  if (keyAction(e.key==='F5' && e.shiftKey?'Shift+F5':e.key)) e.preventDefault();
 });
 window.addEventListener('message',e=>{
   if ($('shell').hidden) return;
   const frame=slideCache.get(current())?.querySelector('iframe');
-  if (!frame || e.source!==frame.contentWindow) return;
+  if (!frame || e.source!==frame.contentWindow || !$('curtain').hidden || penMode) return;
+  if (Number.isFinite(e.data?.playerWheel)) {turnWheel(e.data.playerWheel);return}
   if (showing && !$('modal').open && e.data?.playerBlankClick) {next();return}
-  if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Home','End','g','G','h','H'].includes(e.data?.playerKey))
-    keyAction(e.data.playerKey);
+  const key=e.data?.playerKey;
+  if(typeof key==='string' && (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Shift+F5','Home','End','g','G','h','H','?','Enter','Backspace','Ctrl+p','Ctrl+a'].includes(key) || /^[bwenp0-9]$/i.test(key)))
+    keyAction(key);
 });
 function pick(target=-1) {
   if (busy) return;
