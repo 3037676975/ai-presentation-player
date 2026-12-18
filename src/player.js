@@ -1,16 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const art = {cover:'@art/cover.webp',land:'@art/land.webp',bird:'@art/bird.webp'};
-const demo = () => ({
-  title:'三星堆 · 古蜀文明',
-  pages:[
-    {kind:'cover',name:'封面',ratio:1192/655},
-    {kind:'land',name:'文明探索',ratio:1192/655},
-    {kind:'bird',name:'文物细览',ratio:1192/655}
-  ]
-});
 const initial = document.documentElement.cloneNode(true);
-let deck = JSON.parse($('deck').textContent) || demo();
+let deck = JSON.parse($('deck').textContent);
 let at = 0, showing = false, hints = true, showHints = false, dirty = false, busy = false;
 const slideCache = new Map();
 let warmTimer;
@@ -126,6 +118,7 @@ function primeAdjacent() {
   },90);
 }
 function layout() {
+  if(!deck || $('shell').hidden || !current()) return;
   const box = $('viewport'), stage = $('stage');
   const ratio = current().ratio || 16/9;
   const width = box.clientWidth, height = box.clientHeight;
@@ -147,7 +140,7 @@ function go(i, force=false) {
   // rapid Esc or arrow presses may still be delivered to the old document.
   if (showing || $('stage').contains(document.activeElement))
     $('viewport').focus({preventScroll:true});
-  at=i;
+  at=i;savePosition();
   const pageNo = (at+1)+' / '+deck.pages.length;
   for (const id of ['pos','page']) $(id).textContent = pageNo;
   for (const [idx,b] of Array.from($('thumbs').children).entries()) {
@@ -185,7 +178,8 @@ const prev = () => go(at-1), next = () => go(at+1);
 new ResizeObserver(layout).observe($('viewport'));
 function stopAuto() { clearInterval(autoTimer); autoTimer=null; }
 async function play(automatic=false) {
-  if (showing) return;
+  if (showing || !deck || $('shell').hidden) return;
+  recordPlay();
   wasFull = !!document.fullscreenElement;
   closeMenu();
   clearTimeout(toastTimer);$('toast').classList.remove('visible');
@@ -326,7 +320,7 @@ function edit() {
     if (loading) return;
     savePage();
     deck={title:title.value.trim()||deck.title,pages:draft};
-    dirty=true;
+    dirty=true;markEdited();
     closeDialog();refresh(index);
     if (exportFile) saveDeck();
     else toast('已应用修改，可通过「分享」另存为 HTML');
@@ -351,7 +345,16 @@ function edit() {
 }
 function deckHTML() {
   const doc=initial.cloneNode(true);
-  doc.querySelector('#deck').textContent=JSON.stringify(deck).replace(/</g,'\\u003c');
+  const manifest=doc.ownerDocument.createElement('script');
+  manifest.type='application/json';manifest.id='html-presentation-manifest';
+  const file={...deck,format:'open-html-presentation',formatVersion:'1.0.0'};
+  manifest.textContent=JSON.stringify({format:file.format,formatVersion:file.formatVersion,
+    title:file.title,creator:'AI 演示实验室',entry:'self-contained-html',deckId:'deck',
+    packaging:{singleFile:true,assetsEmbedded:true,externalRuntimeDependencies:[]},
+    player:{embedded:true},content:{pages:file.pages.length,interactive:file.pages.some(p=>p.kind!=='image'),supportsOffline:true}
+  }).replace(/</g,'\\u003c');
+  doc.querySelector('#deck').before(manifest);
+  doc.querySelector('#deck').textContent=JSON.stringify(file).replace(/</g,'\\u003c');
   doc.querySelector('title').textContent=deck.title;
   return '<!doctype html>\n' + doc.outerHTML;
 }
@@ -378,7 +381,7 @@ function help() {
   para('全屏放映时隐藏工具栏。按方向键或空格翻页，按 G 查看目录，按 Esc 退出放映。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 支持基础文字、图片和部分形状。排版、图表、音视频与动画可能缺失。精确展示请从 PowerPoint 导出 PNG 序列。');
-  para('AI 演示实验室 · Windows 播放器 0.2.2');
+  para('AI 演示实验室 · Windows 播放器 0.3.0');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -408,7 +411,6 @@ window.addEventListener('resize',closeMenu);
 $('more').onclick=()=>menu('more',[
   ['追加页面',()=>pick(-2)], ['自动放映',()=>play(true),'6 秒/页'],
   ['讲解备注',()=>{panel('讲解备注');para(current().notes||'尚未填写。可在「修改演示」中添加备注。')}],
-  ['打开内置示例',()=>confirmAction('打开内置示例','当前演示将被替换，请先导出需要保留的修改。','打开',()=>{dirty=false;deck=demo();refresh()})],
   ['操作指南',help,'?']
 ]);
 function syncHints() {
@@ -434,7 +436,7 @@ $('edit').onclick=edit;$('play').onclick=()=>play();$('share').onclick=share;
 $('prev').onclick=prev;$('next').onclick=next;$('page').onclick=$('catalog').onclick=catalog;
 document.querySelector('[data-do=close]').onclick=closeDialog;
 function keyAction(key) {
-  if ($('modal').open) return false;
+  if ($('modal').open || $('shell').hidden) return false;
   if (menuAnchor && key==='Escape') {closeMenu();return true}
   const action=({__proto__:null,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,ArrowRight:next,ArrowDown:next,PageDown:next,
     ' ':next,Home:()=>go(0),End:()=>go(deck.pages.length-1),Escape:()=>{if(showing) stop();else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})},F5:()=>play(),h:toggleHints,H:toggleHints,g:catalog,G:catalog,'?':help})[key];
@@ -443,6 +445,11 @@ function keyAction(key) {
 }
 document.addEventListener('keydown',e=>{
   if (e.defaultPrevented || $('modal').open || e.altKey) return;
+  if ($('shell').hidden) {
+    if (e.key==='Escape' && deck) $('backToDeck').click();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='o') {e.preventDefault();pick()}
+    return;
+  }
   if (e.ctrlKey || e.metaKey) {
     if (!showing && ['o','s'].includes(e.key.toLowerCase())) {
       e.preventDefault();e.key.toLowerCase()==='o'?pick():share();
@@ -453,6 +460,7 @@ document.addEventListener('keydown',e=>{
   if (keyAction(e.key)) e.preventDefault();
 });
 window.addEventListener('message',e=>{
+  if ($('shell').hidden) return;
   const frame=slideCache.get(current())?.querySelector('iframe');
   if (!frame || e.source!==frame.contentWindow) return;
   if (showing && !$('modal').open && e.data?.playerBlankClick) {next();return}
@@ -516,20 +524,31 @@ async function loadFiles(files,target) {
     let start=0;
     if (target===-2) {start=deck.pages.length;deck.pages.push(...pages);dirty=true}
     else if (target>=0) {start=target;deck.pages.splice(target,1,...pages);dirty=true}
-    else {deck={title:savedTitle||files[0].name.replace(/\.[^.]+$/,'')||'新演示',pages};dirty=false}
-    refresh(start);
+    else {
+      const filename=files[0].name;
+      const type=files.length>1?'组合':ppt?'PPTX':/\.html?$/i.test(filename)?'HTML':'图片';
+      const id=library?await fingerprint(files):null;
+      setDeck({title:savedTitle||filename.replace(/\.[^.]+$/,'')||'新演示',pages},
+        {id,type,filename:files.length>1?filename+' 等 '+files.length+' 个文件':filename});
+    }
+    if (target===-2 || target>=0) {markEdited();refresh(start)}
     toast(ppt?'PPTX 基础预览 · 复杂版式、图表与动画可能缺失，建议核对各页。':'已导入 '+pages.length+' 页',ppt?6000:1900);
   } catch(err) {toast(err.message||'无法读取文件',4800)}
   finally {busy=false}
 }
 function validate(data) {
   const fail=()=>{throw new Error('演示文件格式有误，请重新导出。')};
+  if (data?.format!=null && data.format!=='open-html-presentation') fail();
+  if (data?.formatVersion!=null && !/^1\.\d+\.\d+$/.test(data.formatVersion))
+    throw new Error('此文件的格式版本暂不受支持，请使用 1.x 版本。');
   if (!Array.isArray(data?.pages)||!data.pages.length||data.pages.length>200) fail();
   for(const p of data.pages) {
-    if (!p||typeof p.name!=='string'||!(p.ratio>0&&Number.isFinite(p.ratio))||
+    if (!p||typeof p.name!=='string'||(p.notes!=null && typeof p.notes!=='string')||!(p.ratio>0&&Number.isFinite(p.ratio))||
         !['image','html','cover','land','bird'].includes(p.kind)) fail();
     if (p.kind==='html'&&typeof p.src!=='string') fail();
     if (p.kind==='image'&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(p.src)) fail();
   }
 }
-refresh();
+initFiles();
+if (deck) {validate(deck);showWorkspace();refresh()}
+else showFiles();

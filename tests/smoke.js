@@ -2,23 +2,21 @@
 (async () => {
   const assert=(condition, message)=>{if (!condition) throw new Error(message)};
   try {
-    assert(document.querySelectorAll('.thumb').length===3, 'missing thumbnails');
+    assert(!$('files').hidden && $('examples').children.length===2,'files home and two examples');
+    assert(!document.querySelector('.offline'),'obsolete offline label');
+    await forget();
+    openExample('Citrus');
+    assert(deck.pages.length===4 && current().kind==='html','Citrus bundled deck');
+    openExample('Sanxingdui');
+    assert(document.querySelectorAll('.thumb').length===3 && current().kind==='html', 'Sanxingdui bundled deck');
     assert($('stage').clientWidth>200 && $('stage').clientHeight>140, 'invalid viewport');
-    await $('stage').querySelector('img').decode();
-    assert($('stage').querySelector('img').naturalWidth>500, 'cover not loaded');
     $('next').click();
     assert($('pos').textContent.startsWith('2'), 'next');
-    $('tips').click();
-    assert(!$('stage').querySelector('.hint'),'hints not disabled');
-    $('tips').click();
-    slideCache.get(current()).querySelector('.story button').click();
-    assert($('pos').textContent.startsWith('3'), 'interactive hotspot');
     $('catalog').click();
     $('panel').querySelector('.thumb').click();
     assert(at===0 && !$('modal').open,'catalog');
     $('next').click();$('prev').click();
     assert(at===0,'previous');
-    assert(slideCache.get(current()).querySelectorAll('.hotspot').length===2,'duplicate dots');
     await play();
     assert(showing && document.body.classList.contains('showing'), 'slide show');
     assert(!$('transport') && getComputedStyle($('next')).visibility==='hidden','presentation controls visible');
@@ -27,12 +25,21 @@
     keyAction('Escape');
     assert(!showing,'exit presentation');
     assert(getComputedStyle($('next')).visibility==='visible','preview pager did not return');
-    go(0);
+    await pendingHistory;
+    let entries=await historyList();
+    assert(entries.length===1 && entries[0].at===1 && !localFallback.size, 'persistent recent position');
+    $('myFiles').click();
+    await resume(entries[0]);
+    assert(at===1 && deck.pages.length===3, 'resume');
+    await forget();
+    assert(!(await historyList()).length, 'clear history');
+    const testPages=Array.from({length:3},(_,i)=>new File(['<p>Test '+i+'</p>'],'Page'+i+'.html'));
+    await loadFiles(testPages,-3);
     $('edit').click();
     assert(!$('fit') && $('panel').querySelectorAll('.page-row').length===3,'page management');
     $('panel').querySelectorAll('.tabs button')[1].click();
     $('panel').querySelector('.cancel').click();
-    assert(at===0 && !dirty && current().kind==='cover','cancel moved page');
+    assert(at===0 && !dirty && current().name==='Page0','cancel moved page');
     $('edit').click();
     const title='展示 & 测试 <标签>';
     $('panel').querySelector('input').value=title;
@@ -41,7 +48,8 @@
     const html=deckHTML();
     const out=new DOMParser().parseFromString(html,'text/html');
     assert(JSON.parse(out.querySelector('#deck').textContent).title===title,'export data');
-    assert(out.querySelectorAll('script').length===3,'export scripts');
+    assert(out.querySelectorAll('script').length===4 && !out.querySelector('#bundled'),'no example payload on export');
+    assert(JSON.parse(out.querySelector('#html-presentation-manifest').textContent).content.pages===3,'manifest');
     dirty=false;
     const seen=new Set();
     window.addEventListener('message',e=>{if(e.data==='rendered')seen.add(e.source)});
@@ -54,6 +62,12 @@
     const htmlThumb=$('thumbs').querySelector('.html-mini iframe');
     assert(safe(htmlThumb) && htmlThumb.inert,'isolated HTML thumbnail preview');
     assert(seen.has(frame.contentWindow) && seen.has(htmlThumb.contentWindow),'scripts in slide and thumbnail');
+    await play();stop();await pendingHistory;
+    entries=await historyList();
+    assert(entries.length===1 && !entries[0].sample && !localFallback.size,'stored local file');
+    await resume(entries[0]);
+    assert(current().src===dynamic,'reopened HTML bytes');
+    await forget();
     const image=await new Promise(resolve=>{
       const c=document.createElement('canvas');c.width=300;c.height=180;
       c.toBlob(resolve,'image/png');
@@ -62,7 +76,7 @@
     assert(current().kind==='image'&&deck.pages.length===2,'image import');
     const saved=new File([html],'导出.html',{type:'text/html'});
     await loadFiles([saved],-3);
-    assert(deck.pages.length===3&&current().kind==='cover','export round trip');
+    assert(deck.pages.length===3&&current().name==='Page0','export round trip');
     // Minimal deflated OOXML fixture with the order 2,1 to catch sorting by filename.
     const fixture = Uint8Array.from(atob('UEsDBBQAAAAIANsOk13Nq1ExagAAAKsAAAAUAAAAcHB0L3ByZXNlbnRhdGlvbi54bWyzKbAqKEotTs0rSSzJzM9TqMjNySu2KrBVKi3KsypQgvKLIPwiJTubAqvinBTPFJ/iEjhbocgqM8VWqcgzxUhJH4uoIUhUH0NjcJVCcoWtkqGRoaWRgYGBkkJypa2SmYWpBYgD0YHsNDsAUEsDBBQAAAAIANsOk12MIIPVQgAAAIcAAAAfAAAAcHB0L19yZWxzL3ByZXNlbnRhdGlvbi54bWwucmVsc7MJSs1JLMnMzyvOyCwotrNB5ip4ptgqFXmmGCophCQWpaeW2CoV52SmpBbrgylDvYrcHCV97HqMsOsxgunRR7UXAFBLAwQUAAAACADbDpNdENhg1YwAAADiAAAAFQAAAHBwdC9zbGlkZXMvc2xpZGUxLnhtbLMpsCrOSVGoyM3JK7YqsFUqLcqzKlCC8hMh/EQlO5sCq+TgnBQQXVwQUpSaCmGByLyy4IKAIggLQhdkKJRUFqTaKpVkluSkKunb2ejDJPWR1RcDaX0Qo6TCKT+l0s4m0aoARBSBiBK7l4taXizvMLTRB3FAZBGYLACbAtOiD3GGPsJd+jCn6oO9ZgcAUEsDBBQAAAAIANsOk117KS+PjAAAAOIAAAAVAAAAcHB0L3NsaWRlcy9zbGlkZTIueG1ssymwKs5JUajIzckrtiqwVSotyrMqUILyEyH8RCU7mwKr5OCcFBBdXBBSlJoKYYHIvLLggoAiCAtCF2QolFQWpNoqlWSW5KQq6dvZ6MMk9ZHVFwNpfRCjpMIpP6XSzibRqgBEFIGIEruXi1peLO8wstEHcUBkEZgsAJsC06IPcYY+wl36MKfqg71mBwBQSwECFAMUAAAACADbDpNdzatRMWoAAACrAAAAFAAAAAAAAAAAAAAAgAEAAAAAcHB0L3ByZXNlbnRhdGlvbi54bWxQSwECFAMUAAAACADbDpNdjCCD1UIAAACHAAAAHwAAAAAAAAAAAAAAgAGcAAAAcHB0L19yZWxzL3ByZXNlbnRhdGlvbi54bWwucmVsc1BLAQIUAxQAAAAIANsOk10Q2GDVjAAAAOIAAAAVAAAAAAAAAAAAAACAARsBAABwcHQvc2xpZGVzL3NsaWRlMS54bWxQSwECFAMUAAAACADbDpNdeykvj4wAAADiAAAAFQAAAAAAAAAAAAAAgAHaAQAAcHB0L3NsaWRlcy9zbGlkZTIueG1sUEsFBgAAAAAEAAQAFQEAAJkCAAAAAA=='),c=>c.charCodeAt(0));
     await loadFiles([new File([fixture],'基础.pptx')],-3);

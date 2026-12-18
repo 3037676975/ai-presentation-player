@@ -24,8 +24,6 @@ jobs:
         run: ./tests/windows.ps1
       - name: Test both example decks in Chrome
         run: |
-          python examples/build.py
-          if ($LASTEXITCODE) { throw 'Example build failed' }
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
           if ($LASTEXITCODE) { throw 'Test dependency install failed' }
           node tests/examples.cjs

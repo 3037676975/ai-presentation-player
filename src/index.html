@@ -26,8 +26,31 @@
 <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.5 12V4a1.6 1.6 0 0 1 3.2 0v6-2a1.6 1.6 0 0 1 3.2 0v2-1a1.6 1.6 0 0 1 3.2 0v2a1.7 1.7 0 0 1 3.4 0v4a7 7 0 0 1-7 7H12c-3.6 0-5.1-2.4-6-4l-3-6a1.8 1.8 0 0 1 3.2-1.6l1.3 2Z"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 7V5.5a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M2 10h20"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
 </defs></svg>
-<div id="shell">
+<section id="files" hidden aria-labelledby="filesTitle">
+  <header>
+    <div class="brand"><img src="@art/cloud.png" alt="">AI演示实验室</div>
+    <nav>
+      <button id="backToDeck" hidden>返回预览</button>
+      <button id="filesImport" data-icon="import" class="primary">导入演示</button>
+    </nav>
+  </header>
+  <div class="shelf">
+    <div class="shelf-title"><h1 id="filesTitle">我的文件</h1><img src="@art/hills.webp" alt=""></div>
+    <section class="file-section">
+      <div class="section-title"><h2>最近播放</h2><button id="clearHistory" hidden>清空记录</button></div>
+      <div id="recent" aria-live="polite"></div>
+      <div id="storageNote" role="status" hidden></div>
+    </section>
+    <section class="file-section">
+      <div class="section-title"><h2>演示案例</h2></div>
+      <div id="examples"></div>
+    </section>
+  </div>
+</section>
+<div id="shell" hidden>
   <header>
     <div class="brand"><img src="@art/cloud.png" alt="">AI演示实验室</div><span class="rule"></span>
     <h1 id="title"></h1><span class="state"><i></i>离线</span>
@@ -56,7 +79,7 @@
     </button>
     <div class="sidehead"><strong>页面</strong><span id="count"></span></div>
     <div id="thumbs" aria-label="演示页面"></div>
-    <div class="offline"><i></i>离线可用</div>
+    <button id="myFiles" data-icon="folder" title="我的文件 · 最近播放和演示案例">我的文件<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
   </aside>
   <main>
     <div class="heading"><b>预览</b><span class="rule"></span><span id="pos" aria-live="polite"></span><img src="@art/hills.webp" alt=""></div>
@@ -80,6 +103,7 @@
 <dialog id="modal"><div class="modalhead"><h2></h2><button data-do="close" data-icon="close" aria-label="关闭"></button></div><div id="panel"></div></dialog>
 <div id="toast" role="status"></div><div id="drop" hidden>松开鼠标导入演示</div>
 <input type="file" id="picker" hidden multiple accept=".html,.htm,.pptx,.png,.jpg,.jpeg,.webp,.gif">
+<script id="bundled" type="application/json">/* BUNDLED_DECKS */</script>
 <script id="deck" type="application/json">null</script>
 <script>/* PPTX */</script>
 <script>/* PLAYER */</script>

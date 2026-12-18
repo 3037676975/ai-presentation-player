@@ -107,7 +107,7 @@ function htmlFrame(p,preview=false) {
 }
 function sendState(layer) {
   const f=layer.querySelector('iframe');
-  f?.contentWindow?.postMessage({type:'player-state',active:!layer.inert,hints:visibleHints()},'*');
+  f?.contentWindow?.postMessage({type:'player-state',active:!layer.inert && !$('shell').hidden,hints:visibleHints()},'*');
 }
 const scaledPreviews=new ResizeObserver(entries=>{
   for(const e of entries) {

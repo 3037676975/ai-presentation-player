@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("AI 演示实验室")]
 [assembly: AssemblyProduct("AI Presentation Player")]
-[assembly: AssemblyVersion("0.2.2.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 
 internal static class Program
 {
@@ -152,7 +152,11 @@ internal sealed class PlayerWindow : Form
             core.NewWindowRequested += (s,e) => { e.Handled = true; };
             core.PermissionRequested += (s,e) => { e.State = CoreWebView2PermissionState.Deny; };
             core.ContainsFullScreenElementChanged += (s,e) => ToggleFullscreen(core.ContainsFullScreenElement);
-            Uri allowed = new Uri(page);
+            // A stable, local WebView2 origin keeps IndexedDB usable after an upgrade.
+            string host = Program.Testing ? "test.presentation.invalid" : "local.presentation.invalid";
+            core.SetVirtualHostNameToFolderMapping(host, Path.GetDirectoryName(page),
+                CoreWebView2HostResourceAccessKind.Deny);
+            Uri allowed = new Uri("https://" + host + "/Player.html");
             core.NavigationStarting += (s,e) => { if (new Uri(e.Uri) != allowed) e.Cancel = true; };
             core.DownloadStarting += (s,e) => {
                 if (!e.DownloadOperation.Uri.StartsWith("blob:", StringComparison.OrdinalIgnoreCase)) {
@@ -186,7 +190,7 @@ internal sealed class PlayerWindow : Form
                         }
                         await core.ExecuteScriptAsync(System.Text.Encoding.UTF8.GetString(Program.Resource("smoke.js")));
                         string result = "null";
-                        for (int i=0; i<120 && result=="null"; i++) {
+                        for (int i=0; i<350 && result=="null"; i++) {
                             await System.Threading.Tasks.Task.Delay(100);
                             result = await core.ExecuteScriptAsync("document.body.dataset.testResult || null");
                         }

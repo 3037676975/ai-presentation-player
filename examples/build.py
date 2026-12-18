@@ -1,29 +1,56 @@
-"""Rebuild both standalone, offline decks without storing duplicate image data."""
+"""Build standalone files and a compact, asset-deduplicated offline player library."""
 import base64
 import hashlib
+import json
 import re
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
 out = here / "output"
 out.mkdir(exist_ok=True)
-for template in sorted(here.glob("*.html.in")):
-    def embed(match):
-        return base64.b64encode((here / "assets" / match[1].decode()).read_bytes())
-    data = re.sub(rb"@@([A-Za-z0-9.-]+)@@", embed, template.read_bytes())
-    # Apply the same presentation styling to the standalone file and each imported page.
-    css = (here.parent / "src" / "examples.css").read_text(encoding="utf8")
-    style = ("<style id='player-example-style'>" + css + "</style>").encode()
-    data = data.replace(b"</head>", style + b"</head>")
-    import json
-    marker = b'<script id="deck" type="application/json">'
-    prefix, payload = data.split(marker, 1)
-    raw, tail = payload.split(b'</script>', 1)
+css = (here.parent / 'src' / 'examples.css').read_text(encoding='utf8')
+style = "<style id='player-example-style'>" + css + "</style>"
+marker = '<script id="deck" type="application/json">'
+manifest_tag = '<script id="html-presentation-manifest" type="application/json">'
+assets = {}
+templates = {}
+
+def pack(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
+
+def embed(text):
+    def expand(match):
+        name = match[1]
+        if name not in assets:
+            assets[name] = base64.b64encode((here / 'assets' / name).read_bytes()).decode()
+        return assets[name]
+    return re.sub(r"@@([A-Za-z0-9.-]+)@@", expand, text)
+
+for stem in ('Sanxingdui', 'Citrus'):
+    template = here / (stem + '.html.in')
+    prefix, payload = template.read_text(encoding='utf8').split(marker, 1)
+    raw, tail = payload.split('</script>', 1)
     deck = json.loads(raw)
+    deck.update(format='open-html-presentation', formatVersion='1.0.0')
     for page in deck['pages']:
-        page['src'] = page['src'].replace('</head>', style.decode() + '</head>')
-    packed = json.dumps(deck, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c').encode()
-    data = prefix + marker + packed + b'</script>' + tail
-    path = out / template.stem
+        page['src'] = page['src'].replace('</head>', style + '</head>')
+    templates[stem] = deck
+    manifest = dict(format=deck['format'], formatVersion=deck['formatVersion'],
+                    title=deck['title'], creator='AI 演示实验室', entry='self-contained-html',
+                    packaging=dict(singleFile=True, assetsEmbedded=True, externalRuntimeDependencies=[]),
+                    player=dict(embedded=True), content=dict(pages=len(deck['pages']), interactive=True,
+                    supportsOffline=True), deckId='deck')
+    if manifest_tag in prefix:
+        head, previous = prefix.split(manifest_tag, 1)
+        old, rest = previous.split('</script>', 1)
+        manifest['player'] = json.loads(old)['player']
+        prefix = head + rest
+    prefix = prefix.replace('</head>', style + '</head>') + manifest_tag + pack(manifest) + '</script>\n'
+    data = embed(prefix + marker + pack(deck) + '</script>' + tail).encode()
+    path = out / (stem+'.html')
     path.write_bytes(data)
     print(path.name, hashlib.sha256(data).hexdigest())
+
+# Only package assets used by the playable pages, not unrelated template data.
+needed = set(re.findall(r'@@([A-Za-z0-9.-]+)@@', pack(templates)))
+bundle = pack(dict(templates=templates, assets={k:assets[k] for k in sorted(needed)}))
