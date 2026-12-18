@@ -18,6 +18,13 @@
     assert(at===0 && !$('modal').open,'catalog');
     $('next').click();$('prev').click();
     assert(at===0,'previous');
+    await play();
+    assert(showing && document.body.classList.contains('showing'), 'slide show');
+    keyAction('ArrowRight');
+    assert(at===1,'presentation navigation');
+    keyAction('Escape');
+    assert(!showing,'exit presentation');
+    go(0);
     $('edit').click();
     const title='展示 & 测试 <标签>';
     $('panel').querySelector('input').value=title;

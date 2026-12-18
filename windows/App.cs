@@ -106,6 +106,10 @@ internal sealed class PlayerWindow : Form
         Rectangle area = Screen.PrimaryScreen.WorkingArea;
         ClientSize = new Size(Math.Min(1480, (int)(area.Width * 0.91)), Math.Min(920, (int)(area.Height * 0.88)));
         if (area.Width <= 1440 || area.Height <= 880) WindowState = FormWindowState.Maximized;
+        if (Program.Testing) {
+            WindowState = FormWindowState.Normal;
+            ClientSize = new Size(1585, 992);
+        }
         Controls.Add(view);
         view.Dock = DockStyle.Fill;
         Shown += Initialize;

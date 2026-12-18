@@ -126,6 +126,16 @@ function go(i, force=false) {
   slide.classList.add('slide');
   if (!force) slide.classList.add('transition');
   $('stage').replaceChildren(slide);
+  if (current().kind==='cover') {
+    for (const [kind,region,label] of [['bird','mask','查看青铜面具'],['land','museum','探索古蜀文明']]) {
+      const idx=deck.pages.findIndex(item=>item.kind===kind);
+      if (idx<0) continue;
+      const spot=button('',()=>go(idx),'hotspot '+region);
+      spot.setAttribute('aria-label',label);
+      spot.dataset.caption=label+'  →';
+      $('stage').append(spot);
+    }
+  }
   $('viewport').scrollTo(0,0);
   if (showing) controls();
 }
@@ -293,8 +303,9 @@ $('fit').onclick=()=>menu('fit',[['fit','适应窗口'],['width','适应宽度']
 ]));
 $('tips').onclick=()=>{
   hints=!hints;$('tips').setAttribute('aria-checked',String(hints));
+  $('stage').classList.toggle('no-hints',!hints);
   $('stage').querySelectorAll('.story button').forEach(b=>b.classList.toggle('hint',hints));
-  toast(hints?'已开启示例页可点击位置提示':'已关闭交互提示',1500);
+  toast(hints?'将鼠标移到封面面具或博物馆上，可查看交互提示':'已关闭交互提示',1800);
 };
 $('full').onclick=async()=>{
   try { if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
