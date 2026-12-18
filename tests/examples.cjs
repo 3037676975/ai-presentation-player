@@ -40,6 +40,7 @@ const {pathToFileURL}=require('node:url');
       await dots.first().click();
       await page.waitForFunction(()=>at===1);
       assert.ok(await page.evaluate(()=>window.testNeighbor===slideCache.get(current())));
+      console.log('After interactive navigation',await page.evaluate(()=>[document.activeElement.tagName,document.activeElement.id,showing,!!document.fullscreenElement]));
       await page.keyboard.press('Escape');
       await page.waitForFunction(()=>!showing && !document.fullscreenElement);
       for(let n=1;n<count;n++) {

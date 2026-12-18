@@ -141,6 +141,10 @@ function go(i, force=false) {
     toast(i<0?'已经是第一页':'已经是最后一页',1450); return;
   }
   if (at===i && !force) {layout();return;}
+  // Move keyboard focus out of a page before hiding its frame. Otherwise
+  // rapid Esc or arrow presses may still be delivered to the old document.
+  if (showing || $('stage').contains(document.activeElement))
+    $('viewport').focus({preventScroll:true});
   at=i;
   const pageNo = (at+1)+' / '+deck.pages.length;
   for (const id of ['pos','page','presentPos']) $(id).textContent = pageNo;
@@ -189,6 +193,7 @@ async function play(automatic=false) {
   wasFull = !!document.fullscreenElement;
   showing=true; document.body.classList.add('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=true);
+  $('viewport').focus({preventScroll:true});
   controls(); layout();
   $('viewport').scrollTo(0,0);
   if (automatic) autoTimer = setInterval(next,6000);
@@ -406,7 +411,7 @@ async function loadFiles(files,target) {
   busy=true;
   try {
     toast('正在读取本地文件…',120000);
-    const pages=[];let ppt=false;
+    const pages=[];let ppt=false, savedTitle='';
     for (const file of files) {
       const name=file.name.replace(/\.[^.]+$/,'');
       if (/\.pptx$/i.test(file.name)) {
@@ -418,7 +423,9 @@ async function loadFiles(files,target) {
         const saved=xml.querySelector('script#deck[type="application/json"]');
         if (saved && saved.textContent.trim()!=='null') {
           const data=JSON.parse(saved.textContent);
-          validate(data);pages.push(...data.pages);
+          validate(data);
+          if (files.length===1 && typeof data.title==='string') savedTitle=data.title.trim().slice(0,80);
+          pages.push(...data.pages);
         } else pages.push({kind:'html',name,src,ratio:16/9});
       } else if (/\.(png|jpe?g|webp|gif)$/i.test(file.name)) {
         const src=await dataURL(file),img=new Image();img.src=src;await img.decode();
@@ -431,7 +438,7 @@ async function loadFiles(files,target) {
     let start=0;
     if (target===-2) {start=deck.pages.length;deck.pages.push(...pages);dirty=true}
     else if (target>=0) {start=target;deck.pages.splice(target,1,...pages);dirty=true}
-    else {deck={title:files[0].name.replace(/\.[^.]+$/,'')||'新演示',pages};dirty=false}
+    else {deck={title:savedTitle||files[0].name.replace(/\.[^.]+$/,'')||'新演示',pages};dirty=false}
     refresh(start);
     toast(ppt?'PPTX 基础预览 · 复杂版式、图表与动画可能缺失，建议核对各页。':'已导入 '+pages.length+' 页',ppt?6000:1900);
   } catch(err) {toast(err.message||'无法读取文件',4800)}
