@@ -45,11 +45,7 @@ jobs:
           path: preview.jpg
           if-no-files-found: error
   release:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-      (github.event_name == 'push' && github.repository == '3037676975/ai-presentation-player' &&
-      github.event.head_commit.message == 'Release v0.2.2'))
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: windows
     runs-on: ubuntu-latest
     permissions:
