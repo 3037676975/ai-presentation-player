@@ -14,7 +14,7 @@ let deck = JSON.parse($('deck').textContent) || demo();
 let at = 0, mode = 'fit', showing = false, hints = true, dirty = false, busy = false;
 const slideCache = new Map();
 let warmTimer;
-let autoTimer, toastTimer, hideTimer, menuAnchor, wasFull = false, replaceIndex = -1;
+let autoTimer, toastTimer, menuAnchor, wasFull = false, replaceIndex = -1;
 const current = () => deck.pages[at];
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -138,6 +138,7 @@ function layout() {
 function go(i, force=false) {
   if (i<0 || i>=deck.pages.length) {
     if (autoTimer) stopAuto();
+    if (showing) return;
     toast(i<0?'已经是第一页':'已经是最后一页',1450); return;
   }
   if (at===i && !force) {layout();return;}
@@ -147,7 +148,7 @@ function go(i, force=false) {
     $('viewport').focus({preventScroll:true});
   at=i;
   const pageNo = (at+1)+' / '+deck.pages.length;
-  for (const id of ['pos','page','presentPos']) $(id).textContent = pageNo;
+  for (const id of ['pos','page']) $(id).textContent = pageNo;
   for (const [idx,b] of Array.from($('thumbs').children).entries()) {
     b.classList.toggle('selected',idx===at);
     b.setAttribute('aria-current',idx===at?'page':'false');
@@ -178,34 +179,30 @@ function go(i, force=false) {
   }
   primeAdjacent();
   $('viewport').scrollTo(0,0);
-  if (showing) controls();
 }
 const prev = () => go(at-1), next = () => go(at+1);
 new ResizeObserver(layout).observe($('viewport'));
-function controls() {
-  clearTimeout(hideTimer);
-  document.body.classList.add('controls');
-  hideTimer = setTimeout(()=>document.body.classList.remove('controls'),2300);
-}
 function stopAuto() { clearInterval(autoTimer); autoTimer=null; }
 async function play(automatic=false) {
   if (showing) return;
   wasFull = !!document.fullscreenElement;
+  closeMenu();
+  clearTimeout(toastTimer);$('toast').classList.remove('visible');
   showing=true; document.body.classList.add('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=true);
   $('viewport').focus({preventScroll:true});
-  controls(); layout();
+  layout();
   $('viewport').scrollTo(0,0);
   if (automatic) autoTimer = setInterval(next,6000);
   if (!wasFull) {
     try { await document.documentElement.requestFullscreen(); }
-    catch { toast('窗口放映中，按 Esc 退出'); }
+    catch { /* Continue in borderless presentation mode inside this window. */ }
   }
 }
 function stop() {
   if (!showing) return;
   showing=false; stopAuto();
-  document.body.classList.remove('showing','controls');
+  document.body.classList.remove('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=false);
   if (!wasFull && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   $('viewport').scrollTo(0,0);
@@ -217,7 +214,6 @@ document.addEventListener('fullscreenchange',()=>{
   $('full').querySelector('span').textContent=document.fullscreenElement?'退出全屏':'全屏';
   layout();
 });
-$('viewport').addEventListener('pointermove',()=>{if(showing) controls()});
 $('stage').onclick=e=>{
   if (showing && !e.target.closest('button,iframe')) {
     const x=e.clientX-$('stage').getBoundingClientRect().left;
@@ -310,9 +306,10 @@ function help() {
   for (const [label,key] of [['选择演示文件','Ctrl + O'],['翻页','←  →  /  空格'],['首尾页','Home  /  End'],['开始放映','F5'],['退出放映','Esc'],['页面目录','G'],['导出离线演示','Ctrl + S']]) {
     const row=el('div','row');row.append(el('span','',label),el('kbd','',key));$('panel').append(row);
   }
+  para('全屏放映时隐藏工具栏。按方向键或空格翻页，按 G 查看目录，按 Esc 退出放映。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 支持基础文字、图片和部分形状。排版、图表、音视频与动画可能缺失。精确展示请从 PowerPoint 导出 PNG 序列。');
-  para('AI 演示实验室 · Windows 播放器 0.2.0');
+  para('AI 演示实验室 · Windows 播放器 0.2.1');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -358,7 +355,7 @@ $('tips').onclick=()=>{
 $('full').onclick=()=>{ if (showing) stop(); else play(); };
 $('edit').onclick=edit;$('play').onclick=()=>play();$('share').onclick=share;
 $('prev').onclick=prev;$('next').onclick=next;$('page').onclick=$('catalog').onclick=catalog;
-document.querySelectorAll('[data-do]').forEach(b=>b.onclick=({prev,next,stop,catalog,close:closeDialog})[b.dataset.do]);
+document.querySelector('[data-do=close]').onclick=closeDialog;
 function keyAction(key) {
   if ($('modal').open) return false;
   if (menuAnchor && key==='Escape') {closeMenu();return true}
@@ -381,7 +378,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('message',e=>{
   const frame=slideCache.get(current())?.querySelector('iframe');
   if (!frame || e.source!==frame.contentWindow) return;
-  if (showing && e.data?.playerControls) controls();
+  if (showing && !$('modal').open && e.data?.playerBlankClick) {next();return}
   if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Home','End','g','G'].includes(e.data?.playerKey))
     keyAction(e.data.playerKey);
 });

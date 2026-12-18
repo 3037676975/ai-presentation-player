@@ -1,6 +1,6 @@
 'use strict';
 // This function runs in an opaque-origin iframe. It must be self-contained.
-function slideRuntime(preview) {
+function slideRuntime(preview,handlesNavigation) {
   let active=false, hints=false, root, pending=false;
   const controls='button:not(:disabled),[role="button"],a[href],[onclick],[data-hotspot]';
   function mark() {
@@ -74,12 +74,13 @@ function slideRuntime(preview) {
       parent.postMessage({playerKey:e.key},'*');
     }
   });
-  let last=0;
-  document.addEventListener('pointermove',e=>{
-    if (active && e.clientY>innerHeight-110 && performance.now()-last>100) {
-      last=performance.now();parent.postMessage({playerControls:true},'*');
-    }
-  },{passive:true});
+  // Pages with a playerKey bridge already own their click navigation.
+  if (!handlesNavigation) window.addEventListener('click',e=>{
+    if (!active || e.defaultPrevented || e.button!==0 || e.altKey || e.metaKey || e.ctrlKey ||
+        e.target.closest(controls+',input,textarea,select,label,summary,dialog,video,audio,canvas,[contenteditable]') ||
+        document.querySelector('dialog[open]') || !getSelection().isCollapsed) return;
+    if (getComputedStyle(e.target).cursor!=='pointer') parent.postMessage({playerBlankClick:true},'*');
+  });
 }
 function htmlFrame(p,preview=false) {
   const frame=el('iframe',preview?'mini-frame':'slide');
@@ -89,8 +90,9 @@ function htmlFrame(p,preview=false) {
   if (preview) {frame.inert=true;frame.tabIndex=-1}
   const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
   // Keep the closing tag out of the enclosing offline player's script.
+  const handlesNavigation=p.src.includes('playerKey');
   frame.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+
-    '<script>('+slideRuntime.toString()+')('+preview+')<'+'/script>'+p.src;
+    '<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+')<'+'/script>'+p.src;
   return frame;
 }
 function sendState(layer) {

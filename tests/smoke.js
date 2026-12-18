@@ -21,10 +21,12 @@
     assert(slideCache.get(current()).querySelectorAll('.hotspot').length===2,'duplicate dots');
     await play();
     assert(showing && document.body.classList.contains('showing'), 'slide show');
+    assert(!$('transport') && getComputedStyle($('next')).visibility==='hidden','presentation controls visible');
     keyAction('ArrowRight');
     assert(at===1,'presentation navigation');
     keyAction('Escape');
     assert(!showing,'exit presentation');
+    assert(getComputedStyle($('next')).visibility==='visible','preview pager did not return');
     go(0);
     $('edit').click();
     const title='展示 & 测试 <标签>';
