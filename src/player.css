@@ -138,3 +138,4 @@ h2 {font-size:1.25rem;margin:0}
 .showing #viewport{width:100vw;height:100vh}
 .showing :is(header,aside,.heading,footer,#toast,#menu){visibility:hidden}
 .showing #viewport:focus{outline:0}
+.showing #toast{display:none;transition:none}
