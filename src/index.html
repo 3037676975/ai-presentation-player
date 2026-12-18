@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self' about: blob:; media-src blob: data:; font-src data:; base-uri 'none'; form-action 'none'">
+<title>AI 演示实验室</title>
+<link rel="icon" href="@art/cloud.png">
+<style>/* STYLE */</style>
+</head>
+<body>
+<svg id="symbols" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7q0 2 2 2h12q2 0 2-2v-7 M12 15V3m-5 5 5-5 5 5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path stroke-width="3.4" d="M4 12h.1M12 12h.1M20 12h.1"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="m3 15 12-12a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L9 21H3zM13 5l6 6M3 15l6 6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M5 3.8Q5 2.4 6.4 3.2L21 11.5q.9.5 0 1L6.4 20.8Q5 21.6 5 20.2Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M2 12h20m-8-8 8 8-8 8"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M2 8V4a2 2 0 0 1 2-2h4M16 2h4a2 2 0 0 1 2 2v4M22 16v4a2 2 0 0 1-2 2h-4M8 22H4a2 2 0 0 1-2-2v-4"/></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24"><rect x="2" y="2.5" width="20" height="15" rx="2.4"/><path d="M12 18v4M8 22h8"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.5 12V4a1.6 1.6 0 0 1 3.2 0v6-2a1.6 1.6 0 0 1 3.2 0v2-1a1.6 1.6 0 0 1 3.2 0v2a1.7 1.7 0 0 1 3.4 0v4a7 7 0 0 1-7 7H12c-3.6 0-5.1-2.4-6-4l-3-6a1.8 1.8 0 0 1 3.2-1.6l1.3 2Z"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+</defs></svg>
+<div id="shell">
+  <header>
+    <div class="brand"><img src="@art/cloud.png" alt="">AI演示实验室</div><span class="rule"></span>
+    <h1 id="title"></h1><span class="state"><i></i>离线</span>
+    <nav>
+      <button id="share" title="分享 · 导出离线演示" aria-label="分享" data-icon="share"></button>
+      <button id="catalog" data-icon="list">目录</button>
+      <button id="more" data-icon="more" aria-expanded="false">更多</button>
+      <button id="edit" class="outline" data-icon="pen">修改演示</button>
+      <button id="play" class="primary" data-icon="play" title="从当前页放映 (F5)">开始放映</button>
+    </nav>
+  </header>
+  <aside>
+    <button id="import" title="导入演示 (Ctrl+O) 或拖入文件">
+      <svg viewBox="0 0 120 134" class="paper" aria-hidden="true">
+        <ellipse cx="54" cy="121" rx="38" ry="7.5" fill="#afe0f9"/>
+        <g stroke="#151619" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M20 56 9 96l25-8" fill="#fffaf3"/>
+          <path d="M20 56 84 35l22 48-62 29Z" fill="#fff"/>
+          <path stroke="#ffc000" stroke-width="6" d="M94 22l4-13m4 19 12-10m-5 19 8-2"/>
+          <path d="M61 69q8 8 13-4" fill="none"/>
+        </g>
+        <circle cx="52" cy="65" r="3"/><circle cx="82" cy="55" r="3"/>
+        <g fill="#ffd2d7" opacity=".5"><ellipse cx="52" cy="76" rx="7" ry="4"/><ellipse cx="87" cy="65" rx="6" ry="4"/></g>
+      </svg>
+      <span><b>导入演示</b><small>拖入 HTML /<br>PPTX 文件</small></span>
+    </button>
+    <div class="sidehead"><strong>页面</strong><span id="count"></span></div>
+    <div id="thumbs" aria-label="演示页面"></div>
+    <div class="offline"><i></i>离线可用</div>
+  </aside>
+  <main>
+    <div class="heading"><b>预览</b><span class="rule"></span><span id="pos" aria-live="polite"></span><img src="@art/hills.webp" alt=""></div>
+    <div id="viewport">
+      <section id="stage" aria-label="当前演示页"></section>
+      <div id="transport">
+        <button data-do="prev" aria-label="上一页" data-icon="next" class="prev"></button>
+        <button data-do="catalog" id="presentPos"></button>
+        <button data-do="next" aria-label="下一页" data-icon="next"></button>
+        <button data-do="stop" data-icon="close" aria-label="退出放映" title="退出放映 (Esc)"></button>
+      </div>
+    </div>
+    <footer><div class="toolbar">
+      <div class="pager">
+        <button id="prev" class="prev" data-icon="next" aria-label="上一页" title="上一页 (←)"></button>
+        <button id="page" title="跳转页面"></button>
+        <button id="next" data-icon="next" aria-label="下一页" title="下一页 (→)"></button>
+      </div>
+      <span class="rule"></span>
+      <button id="tips" data-icon="hand" role="switch" aria-checked="true">交互提示<span class="toggle"></span></button>
+      <span class="rule"></span>
+      <button id="full" data-icon="full"><span>全屏</span></button>
+      <span class="rule"></span>
+      <button id="fit" data-icon="screen" aria-expanded="false"><span>适应窗口</span><svg class="icon chevron"><use href="#i-down"/></svg></button>
+    </div></footer>
+  </main>
+</div>
+<div id="menu" hidden></div>
+<dialog id="modal"><div class="modalhead"><h2></h2><button data-do="close" data-icon="close" aria-label="关闭"></button></div><div id="panel"></div></dialog>
+<div id="toast" role="status"></div><div id="drop" hidden>松开鼠标导入演示</div>
+<input type="file" id="picker" hidden multiple accept=".html,.htm,.pptx,.png,.jpg,.jpeg,.webp,.gif">
+<script id="deck" type="application/json">null</script>
+<script>/* PPTX */</script>
+<script>/* PLAYER */</script>
+</body>
+</html>
