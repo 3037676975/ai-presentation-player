@@ -4,6 +4,8 @@
 
 [获取 Windows 版本](https://github.com/3037676975/ai-presentation-player/releases/latest) · [查看构建记录](https://github.com/3037676975/ai-presentation-player/actions)
 
+![Windows 版播放器运行画面](docs/windows.jpg)
+
 ## 启动
 
 下载 `AI-Presentation-Player.exe`，在 Windows 10 / 11 **64 位 x64** 上双击运行。程序使用 .NET Framework 4.8 和 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。缺少运行时的电脑需先安装。没有代码签名，请从本仓库下载并核对同一版本的 SHA256SUMS.txt。
@@ -13,7 +15,7 @@
 ## 快速上手
 
 1. 点击左侧「导入演示」或将文件拖入窗口。多选图片、独立的 HTML 文件可组成多页演示。「更多 → 追加页面」可继续添加。
-2. 点击缩略图、目录或底部箭头预览。「交互提示」控制内置示例的点击提示。「全屏」保留工作区，「开始放映」隐藏工作区。
+2. 点击缩略图、目录或底部箭头预览。「交互提示」控制内置示例的点击提示。将鼠标移到封面右侧的面具或下方的博物馆，点击可进入详情页。「全屏」保留工作区，「开始放映」隐藏工作区。
 3. 「修改演示」可改演示名和页名，前后移页、替换、删除或写备注。修改保存在内存中，关闭前请用「分享」导出离线 HTML。导出的文件包含备注与脚本，分享前请确认内容。
 4. 放映时点击画面左侧返回，其他位置前进。交互 HTML 页面保留自己的鼠标事件，可用底部浮动栏翻页或退出。自动放映每 6 秒翻页，到末页时停止。
 
@@ -44,7 +46,7 @@ Windows x64 环境需 Python 3、NuGet CLI、.NET Framework 4.8 和 WebView2。�
 
 程序位于 `dist`。构建脚本获取指定版本的 Microsoft WebView2 SDK，内嵌托管程序集与 x64 Loader，并随构建输出提供 SDK 许可文本。
 
-仅构建离线页面可在任意安装了 Python 3 的系统执行 `python build.py`。界面、交互和 PPTX 解析代码在 `src`，Windows 宿主在 `windows`。仓库的 Windows 工作流会执行编译和原生启动测试。
+仅构建离线页面可在任意安装了 Python 3 的系统执行 `python build.py`。界面、交互和 PPTX 解析代码在 `src`，Windows 宿主在 `windows`。仓库的 Windows Server 2022 工作流会执行编译和原生启动测试，检查内置页面、交互、放映模式、导入、导出和 PPTX 页序。尚未在 Windows 10、11 桌面系统分别进行人工验收。
 
 ## 素材与许可
 
