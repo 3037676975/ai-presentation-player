@@ -1,0 +1,47 @@
+name: Windows player
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'windows/**', 'build.py', 'tests/**', 'VERSION']
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+        description: Publish the tested Windows build as a GitHub release
+
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile x64 player
+        run: ./windows/build.ps1
+      - name: Start the executable and check the embedded player
+        run: ./tests/windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AI-Presentation-Player-Windows-x64
+          path: dist/*
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: AI-Presentation-Player-Windows-x64
+          path: dist
+      - name: Publish tested binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "AI 演示实验室 v$version · Windows x64" --notes-file windows/release.md
