@@ -346,7 +346,7 @@ document.addEventListener('keydown',e=>{
   if (keyAction(e.key)) e.preventDefault();
 });
 window.addEventListener('message',e=>{
-  const frame=$('stage').querySelector('iframe');
+  const frame=slideCache.get(current())?.querySelector('iframe');
   if(frame && e.source===frame.contentWindow && ['ArrowLeft','ArrowRight','PageUp','PageDown','Escape',' '].includes(e.data?.playerKey))
     keyAction(e.data.playerKey);
 });
