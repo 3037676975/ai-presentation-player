@@ -141,9 +141,17 @@ const {pathToFileURL}=require('node:url');
     await page.keyboard.press('e');
     assert.equal(await page.locator('.ink-sheet').count(),0);
     await page.keyboard.press('Escape');await page.waitForFunction(()=>!showing && !document.fullscreenElement);
+    // Check both steady state and an early Escape during the native transition.
     await page.keyboard.press('F5');
-    await page.waitForFunction(()=>showing && at===0);
-    await page.keyboard.press('Escape');await page.waitForFunction(()=>!showing && !document.fullscreenElement);
+    await page.waitForFunction(()=>showing && at===0 && !!document.fullscreenElement);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!showing && !document.fullscreenElement);
+    await page.locator('#play').evaluate(async button=>{
+      const pending=play();
+      keyAction('Escape');
+      await pending;
+      if(showing || document.fullscreenElement) throw Error('Early Escape left the preview fullscreen');
+    });
     await page.click('#myFiles');await page.waitForSelector('.recent-open');
     await page.click('#clearHistory');await page.click('#panel .primary');
     await page.waitForSelector('.empty-history');

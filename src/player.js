@@ -192,7 +192,11 @@ async function play(automatic=false) {
   $('viewport').scrollTo(0,0);
   if (automatic) autoTimer = setInterval(next,6000);
   if (!wasFull) {
-    try { await document.documentElement.requestFullscreen(); }
+    try {
+      await document.documentElement.requestFullscreen();
+      // Esc can be received while WebView2 is still entering full screen.
+      if (!showing && document.fullscreenElement) await document.exitFullscreen();
+    }
     catch { /* Continue in borderless presentation mode inside this window. */ }
   }
 }
