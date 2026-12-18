@@ -54,9 +54,9 @@ main {padding:0 1.6rem 0 1.05rem;display:grid;grid-template-rows:5.12rem minmax(
 #viewport {min-width:0;position:relative;display:flex;justify-content:center;align-items:center;overflow:hidden}
 #stage {position:relative;flex:none;container-type:inline-size;overflow:hidden;border-radius:1.52rem;isolation:isolate;background:white;box-shadow:0 .4rem 1rem #16342e18}
 #stage>.slide {width:100%;height:100%;border:0;display:block;user-select:none}
-#stage>img {object-fit:contain}
-#stage>img.cover {object-fit:fill}
-.showing #stage>img.cover {border-radius:2.9cqw}
+#stage img.slide {object-fit:contain}
+#stage img.slide.cover {object-fit:fill}
+.showing #stage img.slide.cover {border-radius:2.9cqw}
 .transition {animation:open .28s ease-out}
 @keyframes open {from{opacity:.38;transform:translateY(.38rem)}}
 footer {justify-content:center}
@@ -132,10 +132,15 @@ h2 {font-size:1.25rem;margin:0}
 #stage:not(.no-hints) .hotspot:is(:focus-visible,:hover)::after {content:attr(data-caption);padding:.55cqw 1.23cqw;background:#0b2822d9;border:1px solid #fff7;color:white;border-radius:3cqw;font-size:1.22cqw;font-weight:500;backdrop-filter:blur(12px)}
 
 /* v0.2: HTML mini previews, persistent slide layers and interaction markers */
-.mini.html-mini{background:#eaf4f1}.mini-frame{position:absolute;inset:0;width:1000px;height:581px;border:0;transform:scale(.18);transform-origin:top left;pointer-events:none;background:#fff}
-.slide-layer{position:absolute;inset:0;overflow:hidden}.slide-layer[hidden]{display:none}#stage .slide{width:100%;height:100%;border:0;display:block;user-select:none}.slide-layer.transition{animation:slide-fade .16s ease-out}
+.mini.html-mini{background:#eaf4f1}.mini-frame{position:absolute;inset:0;width:1280px;border:0;transform-origin:top left;pointer-events:none;background:#fff}
+.slide-layer{position:absolute;inset:0;overflow:hidden}.slide-layer[inert]{visibility:hidden;pointer-events:none}#stage .slide{width:100%;height:100%;border:0;display:block;user-select:none}.slide-layer.transition{animation:slide-fade .16s ease-out}
 .hotspot{display:grid;place-items:center;z-index:2}.hotspot-dot{display:block;width:clamp(12px,1.15cqw,22px);height:clamp(12px,1.15cqw,22px);border-radius:50%;background:#72e3c3;border:3px solid #fff;box-shadow:0 0 0 5px #53d9b34a,0 2px 12px #002d2380;animation:hotspot-pulse 1.8s ease-in-out infinite;pointer-events:none}
 @keyframes hotspot-pulse{0%,100%{box-shadow:0 0 0 4px #53d9b344,0 2px 12px #002d2380}50%{box-shadow:0 0 0 9px #53d9b31c,0 2px 12px #002d2380}}
 #stage:not(.no-hints) .hotspot:is(:focus-visible,:hover)::after{position:absolute;left:50%;top:calc(50% + 1.8rem);transform:translateX(-50%);white-space:nowrap;content:attr(data-caption);padding:.55cqw 1.23cqw;background:#0b2822e8;border:1px solid #fff7;color:white;border-radius:3cqw;font-size:1.22cqw;font-weight:500;backdrop-filter:blur(12px)}
 #tips{gap:.55rem}.hotspot-indicator{width:.68rem;height:.68rem;border-radius:50%;background:#39c69e;box-shadow:0 0 0 .2rem #39c69e24}#tips[aria-checked="false"] .hotspot-indicator{background:#aab8b4;box-shadow:none}#tips[aria-checked="true"]{background:#e4f8f2}
 @keyframes slide-fade{from{opacity:.72}to{opacity:1}}@media(prefers-reduced-motion:reduce){.hotspot-dot{animation:none}}
+
+#stage.no-hints .hotspot-dot{display:none}
+.showing #transport{pointer-events:none}
+.showing.controls #transport,.showing #transport:focus-within{pointer-events:auto}
+.showing #viewport{width:100vw;height:100vh}

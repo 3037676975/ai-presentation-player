@@ -15,7 +15,7 @@ def pack_asset(match):
     return "data:image/" + kind + ";base64," + base64.b64encode(path.read_bytes()).decode()
 
 page = read("index.html").replace("/* STYLE */", read("player.css"))
-page = page.replace("/* PPTX */", read("pptx.js")).replace("/* PLAYER */", read("player.js"))
+page = page.replace("/* PPTX */", read("pptx.js")).replace("/* PLAYER */", read("frame.js") + "\n" + read("player.js"))
 page = re.sub(r"@art/([a-z]+\.(?:png|webp))", pack_asset, page)
 assert "@art/" not in page
 (out / "Player.html").write_bytes(page.encode("utf-8"))

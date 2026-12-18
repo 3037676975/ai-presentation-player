@@ -2,7 +2,7 @@ name: Windows player
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'windows/**', 'build.py', 'tests/**', 'VERSION']
+    paths: ['examples/**', 'src/**', 'windows/**', 'build.py', 'tests/**', 'VERSION']
   workflow_dispatch:
     inputs:
       publish:
@@ -22,6 +22,18 @@ jobs:
         run: ./windows/build.ps1
       - name: Start the executable and check the embedded player
         run: ./tests/windows.ps1
+      - name: Test both example decks in Chrome
+        run: |
+          python examples/build.py
+          if ($LASTEXITCODE) { throw 'Example build failed' }
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          if ($LASTEXITCODE) { throw 'Test dependency install failed' }
+          node tests/examples.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: example-previews
+          path: test-out/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: AI-Presentation-Player-Windows-x64
@@ -49,4 +61,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat VERSION)
-          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "AI 演示实验室 v$version · Windows x64" --notes-file windows/release.md
+          python3 examples/build.py
+          gh release create "v$version" dist/* examples/output/*.html --target "$GITHUB_SHA" --title "AI 演示实验室 v$version · Windows x64" --notes-file windows/release.md

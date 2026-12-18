@@ -12,7 +12,8 @@ const demo = () => ({
 const initial = document.documentElement.cloneNode(true);
 let deck = JSON.parse($('deck').textContent) || demo();
 let at = 0, mode = 'fit', showing = false, hints = true, dirty = false, busy = false;
-const slideCache = new WeakMap();
+const slideCache = new Map();
+let warmTimer;
 let autoTimer, toastTimer, hideTimer, menuAnchor, wasFull = false, replaceIndex = -1;
 const current = () => deck.pages[at];
 const el = (tag, cls, text) => {
@@ -44,7 +45,12 @@ function thumbnail(p, i) {
   const image = el('span','mini');
   const pic = art[p.kind] || (p.kind === 'image' && p.src);
   if (pic) image.style.backgroundImage = 'url("' + pic + '")';
-  else if (p.kind === 'html') { image.classList.add('html-mini'); const frame=el('iframe','mini-frame'); frame.title=p.name+' 页面缩略图'; frame.loading='lazy'; frame.setAttribute('sandbox',''); frame.tabIndex=-1; frame.srcdoc=thumbnailHTML(p.src); image.append(frame); }
+  else if (p.kind === 'html') {
+    image.classList.add('html-mini');
+    image.style.aspectRatio=String(p.ratio);
+    image.page=p;
+    visiblePreviews.observe(image);
+  }
   else image.textContent = 'HTML';
   image.append(el('em','',String(i+1).padStart(2,'0')));
   b.append(image,el('strong','',p.name));
@@ -53,14 +59,11 @@ function thumbnail(p, i) {
   b.classList.toggle('selected',i===at);
   return b;
 }
-function thumbnailHTML(source) {
-  const doc=new DOMParser().parseFromString(source,'text/html');
-  doc.querySelectorAll('script,iframe,frame,object,embed,form,meta[http-equiv="refresh"]').forEach(node=>node.remove());
-  doc.querySelectorAll('link[rel="stylesheet"]').forEach(node=>node.remove());
-  const style=doc.createElement('style'); style.textContent='html,body{margin:0!important;width:100%!important;height:100%!important;overflow:hidden!important}*{animation:none!important;transition:none!important;caret-color:transparent!important;cursor:default!important}';
-  (doc.head||doc.documentElement).append(style); return '<!doctype html>\n'+doc.documentElement.outerHTML;
-}
 function refresh(target=0) {
+  clearTimeout(warmTimer);
+  releasePreviews($('thumbs'));
+  slideCache.clear();
+  $('stage').replaceChildren();
   $('title').textContent = deck.title;
   $('title').title = deck.title;
   document.title = deck.title + ' · AI 演示实验室';
@@ -92,12 +95,8 @@ function createSlide(p) {
   const layer=el('div','slide-layer');
   let content;
   if (p.kind==='html') {
-    content=el('iframe','slide');
-    content.title=p.name;
-    content.setAttribute('sandbox','allow-scripts');
-    content.referrerPolicy='no-referrer';
-    content.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">' +
-      '<script>window.addEventListener("keydown",function(e){if(!e.defaultPrevented&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!e.target.isContentEditable)parent.postMessage({playerKey:e.key},"*")})<\\/script>' + p.src;
+    content=htmlFrame(p);
+    content.onload=()=>sendState(layer);
   } else if (p.kind==='land'||p.kind==='bird') {
     content=story(p); content.classList.add('slide');
   } else {
@@ -105,9 +104,25 @@ function createSlide(p) {
     content.src=p.kind==='cover'?art.cover:p.src;
     content.alt=p.name; content.draggable=false;
   }
+  layer.inert=true;
   layer.append(content);
   slideCache.set(p,layer);
   return layer;
+}
+function primeAdjacent() {
+  // Retain adjacent slides with their DOM state, and release distant media.
+  for (const [p,layer] of slideCache) {
+    if (Math.abs(deck.pages.indexOf(p)-at)>1) {
+      layer.remove();slideCache.delete(p);
+    }
+  }
+  clearTimeout(warmTimer);
+  warmTimer=setTimeout(()=>{
+    for (const i of [at+1,at-1]) {
+      const p=deck.pages[i];
+      if (p && !slideCache.has(p)) $('stage').append(createSlide(p));
+    }
+  },90);
 }
 function layout() {
   const box = $('viewport'), stage = $('stage');
@@ -136,11 +151,17 @@ function go(i, force=false) {
   }
   layout();
   const slide = createSlide(current());
-  for (const layer of $('stage').children) layer.hidden=true;
-  slide.hidden=false;
+  for (const layer of $('stage').children) {
+    if (layer===slide || layer.inert) continue;
+    layer.inert=true;
+    layer.classList.remove('transition');
+    sendState(layer);
+  }
+  slide.inert=false;
   if (!slide.isConnected) $('stage').append(slide);
+  sendState(slide);
   if (!force) slide.classList.add('transition');
-  if (current().kind==='cover') {
+  if (current().kind==='cover' && !slide.querySelector('.hotspot')) {
     for (const [kind,region,label] of [['bird','mask','查看青铜面具'],['land','museum','探索古蜀文明']]) {
       const idx=deck.pages.findIndex(item=>item.kind===kind);
       if (idx<0) continue;
@@ -151,6 +172,7 @@ function go(i, force=false) {
       slide.append(spot);
     }
   }
+  primeAdjacent();
   $('viewport').scrollTo(0,0);
   if (showing) controls();
 }
@@ -168,6 +190,7 @@ async function play(automatic=false) {
   showing=true; document.body.classList.add('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=true);
   controls(); layout();
+  $('viewport').scrollTo(0,0);
   if (automatic) autoTimer = setInterval(next,6000);
   if (!wasFull) {
     try { await document.documentElement.requestFullscreen(); }
@@ -180,10 +203,12 @@ function stop() {
   document.body.classList.remove('showing','controls');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=false);
   if (!wasFull && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  $('viewport').scrollTo(0,0);
   layout();
 }
 document.addEventListener('fullscreenchange',()=>{
   if (!document.fullscreenElement && showing) stop();
+  requestAnimationFrame(layout);
   $('full').querySelector('span').textContent=document.fullscreenElement?'退出全屏':'全屏';
   layout();
 });
@@ -201,9 +226,11 @@ $('stage').ontouchend=e=>{
   if (Math.abs(dx)>65) {e.preventDefault(); dx>0?prev():next();}
 };
 function closeDialog() { $('modal').close(); }
+$('modal').addEventListener('close',()=>{if(!$('modal').open) releasePreviews($('panel'))});
 function panel(title) {
   stopAuto(); closeMenu();
   $('modal').querySelector('h2').textContent=title;
+  releasePreviews($('panel'));
   $('panel').replaceChildren();
   if (!$('modal').open) $('modal').showModal();
 }
@@ -278,9 +305,9 @@ function help() {
   for (const [label,key] of [['选择演示文件','Ctrl + O'],['翻页','←  →  /  空格'],['首尾页','Home  /  End'],['开始放映','F5'],['退出放映','Esc'],['页面目录','G'],['导出离线演示','Ctrl + S']]) {
     const row=el('div','row');row.append(el('span','',label),el('kbd','',key));$('panel').append(row);
   }
-  para('可多选图片或自包含的 HTML，每个文件对应一页。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
+  para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 支持基础文字、图片和部分形状。排版、图表、音视频与动画可能缺失。精确展示请从 PowerPoint 导出 PNG 序列。');
-  para('AI 演示实验室 · Windows 播放器 0.1.0');
+  para('AI 演示实验室 · Windows 播放器 0.2.0');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -320,7 +347,8 @@ $('tips').onclick=()=>{
   hints=!hints;$('tips').setAttribute('aria-checked',String(hints));
   $('stage').classList.toggle('no-hints',!hints);
   $('stage').querySelectorAll('.story button').forEach(b=>b.classList.toggle('hint',hints));
-  toast(hints?'将鼠标移到封面面具或博物馆上，可查看交互提示':'已关闭交互提示',1800);
+  sendState(slideCache.get(current()));
+  toast(hints?'点击画面中的绿色圆点进行交互':'已隐藏交互圆点',1400);
 };
 $('full').onclick=()=>{ if (showing) stop(); else play(); };
 $('edit').onclick=edit;$('play').onclick=()=>play();$('share').onclick=share;
@@ -347,7 +375,9 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('message',e=>{
   const frame=slideCache.get(current())?.querySelector('iframe');
-  if(frame && e.source===frame.contentWindow && ['ArrowLeft','ArrowRight','PageUp','PageDown','Escape',' '].includes(e.data?.playerKey))
+  if (!frame || e.source!==frame.contentWindow) return;
+  if (showing && e.data?.playerControls) controls();
+  if (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Home','End','g','G'].includes(e.data?.playerKey))
     keyAction(e.data.playerKey);
 });
 function pick(target=-1) {

@@ -4,3 +4,5 @@ __pycache__/
 test-out/
 *.log
 preview.jpg
+
+examples/output/
