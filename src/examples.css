@@ -3,7 +3,9 @@ body.clean #screen :is(#canvas,#stage,.slide),body.full #screen :is(#canvas,.sli
   border-radius:0!important;
   box-shadow:none!important;
 }
-body:is(.clean,.full,.showing) #screen .slide::after{display:none!important}
+/* No decorative inset stroke around the artwork, including standalone playback. */
+#screen .slide::after{content:none!important;box-shadow:none!important;display:none!important}
+body.clean #screen .paper{display:none!important}
 body.clean{background:#000!important}
 /* Mask only the thin green registration strips on the three original bitmap plates. */
 #screen #canvas .slide .painting{clip-path:inset(2px 2px 2.1px)!important}
@@ -13,3 +15,8 @@ body.clean{background:#000!important}
 #screen #canvas .cover .reflection{object-position:center calc(100% + 4px)!important}
 #screen #canvas .gallery .museum{left:auto;right:13px;width:91px}
 #screen #canvas .gallery .museum span{position:absolute;left:50%;width:194px;font-size:12px;letter-spacing:1.45px;line-height:16px;transform-origin:top center;transform:translateX(-50%) scale(.44)}
+/* The Citrus artwork extends 3 design pixels beyond the slide. Clip it once,
+   at the viewport, to avoid a fractional seam on the 567px design grid. */
+@media screen {
+  body.clean #screen #stage .slide,body.showing #screen #stage .slide{overflow:visible}
+}

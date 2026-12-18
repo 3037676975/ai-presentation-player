@@ -111,11 +111,24 @@ function htmlFrame(p,preview=false) {
   // Keep the closing tag out of the enclosing offline player's script.
   const handlesNavigation=p.src.includes('playerKey');
   // Also repair previously exported copies of our decks, keeping the user's file intact.
-  const legacy=(p.src.includes('window.ShuPosters=')||p.src.includes('window.citrusSources=')) &&
-    !p.src.includes('player-example-style');
-  const extraStyle=legacy ? '<style>'+ /* EXAMPLE_STYLES */ +'</style>' : '';
+  let html=p.src;
+  const sample=html.includes('window.ShuPosters=')||html.includes('window.citrusSources=');
+  // Old Citrus files defaulted to a low-resolution comparison overlay. Upgrade
+  // the frame copy only, including cached recent documents from version 0.3.0.
+  if (sample && html.includes("toggleMode(params.get('mode')!=='build')")) {
+    html=html.replace("toggleMode(params.get('mode')!=='build')","toggleMode(false)");
+    if (html.includes('const clean=true'))
+      html=html.replace(/window\.citrusSources=\[[^\]]*\](?=<\/script>)/,'window.citrusSources=[]');
+  }
+  const style=String(/* EXAMPLE_STYLES */);
+  let extraStyle='';
+  if (sample && !html.includes(style)) {
+    if (html.includes("<style id='player-example-style'>"))
+      html=html.replace(/<style id='player-example-style'>[\s\S]*?<\/style>/,"<style id='player-example-style'>"+style+"</style>");
+    else extraStyle='<style>'+style+'</style>';
+  }
   frame.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+
-    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+','+wheelDelta.toString()+')<'+'/script>'+p.src;
+    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+','+wheelDelta.toString()+')<'+'/script>'+html;
   return frame;
 }
 function sendState(layer) {

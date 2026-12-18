@@ -29,7 +29,7 @@ nav #share {width:2.72rem;padding:0}
 .outline {margin-left:.75rem;box-shadow:0 .35rem .85rem #00966f19;border:1px solid var(--mint);padding:0 1.35rem}
 .primary {background:linear-gradient(109deg,#00b882,#00b79f);color:white;box-shadow:0 .42rem .8rem #00946d38;padding:0 1.48rem}
 .primary:hover {filter:brightness(.92);box-shadow:0 .46rem 1rem #00946d49}
-aside {display:flex;flex-direction:column;min-height:0;padding:1.76rem 1rem 1.6rem;background:linear-gradient(110deg,#fff,#fafbfa)}
+aside {min-width:0;display:flex;flex-direction:column;min-height:0;padding:1.76rem 1rem 1.6rem;background:linear-gradient(110deg,#fff,#fafbfa)}
 #import {background:linear-gradient(114deg,#e2edff 5%,#dcf1fc 42%,#bcf8ed 99%);width:100%;aspect-ratio:1.73;flex:none;border-radius:1.32rem;gap:.72rem;box-shadow:0 .4rem .7rem #5187b70c;text-align:left}
 #import:hover {box-shadow:0 .3rem 1rem #009e7c25;filter:saturate(1.16)}
 .paper {width:40%;margin-left:-.42rem}
@@ -41,7 +41,7 @@ aside {display:flex;flex-direction:column;min-height:0;padding:1.76rem 1rem 1.6r
 .thumb {position:relative;display:flex;width:100%;gap:.96rem;padding:.86rem .21rem .7rem .96rem;justify-content:flex-start;border-radius:.9rem;text-align:left}
 .thumb:hover {background:#f0f6f4}
 .thumb.selected:after {content:"";position:absolute;right:.45rem;top:calc(50% - .28rem)}
-.thumb strong {font-size:1rem;flex:1;min-width:0;white-space:normal;line-height:1.36;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.thumb strong {font-size:1rem;flex:1;min-width:0;white-space:nowrap;line-height:1.45;overflow:hidden;text-overflow:ellipsis}
 .thumb.selected strong {padding-right:.87rem}
 .mini {position:relative;display:grid;place-items:center;width:64.8%;aspect-ratio:1.72;flex:none;overflow:hidden;background:#e1f3ed center / cover;border-radius:.6rem;box-shadow:0 .35rem .65rem #263b331e}
 .mini em {font-size:.67rem;padding:.04rem .43rem;border-radius:.52rem;color:#111;font-style:normal;position:absolute;left:.36rem;top:.3rem;background:white;box-shadow:0 2px 6px #0001}
@@ -114,8 +114,28 @@ h2 {font-size:1.25rem;margin:0}
 @media(max-aspect-ratio:3/2) {main {grid-template-rows:4.2rem minmax(0,1fr) 6.4rem}}
 @media(min-aspect-ratio:17/10) {main {grid-template-rows:4.3rem minmax(0,1fr) 5.5rem} aside{padding-top:1.3rem}.sidehead{margin-top:.9rem;padding-top:.9rem;margin-bottom:.55rem}.thumb{padding-top:.65rem;padding-bottom:.55rem}}
 @media(max-width:950px) {header{gap:1rem}nav{gap:.45rem}.outline{margin:0}.toolbar{width:98%;gap:0}.toolbar button,#tips {padding:0 .55rem}.thumb strong{font-size:.9rem}.pager{gap:.25rem}#shell{grid-template-columns:16.3rem 1fr}.state{display:none}}
-@media(max-width:790px) {header{gap:.65rem;padding:0 .8rem}.brand{font-size:0}.brand img{width:3.2rem}main{padding:0 1rem}nav button,.primary,.outline{padding:0 1rem}aside{padding-left:.85rem;padding-right:.85rem}#shell{grid-template-columns:13rem 1fr}.paper{width:34%}#import b{font-size:1.1rem}#import small{font-size:.86rem}.thumb{gap:.65rem}.thumb strong{font-size:.86rem}.selected:after,.toolbar .rule,#full span,#fit .icon:first-child,#tips .icon{display:none!important}.thumb.selected strong{padding:0}}
+@media(max-width:790px) {header{gap:.65rem;padding:0 .8rem}.brand{font-size:0}.brand img{width:3.2rem}main{padding:0 1rem}nav button,.primary,.outline{padding:0 1rem}aside{padding-left:.85rem;padding-right:.85rem}#shell{grid-template-columns:15.75rem minmax(0,1fr)}.paper{width:34%}#import b{font-size:1.1rem}#import small{font-size:.86rem}.thumb{gap:.65rem}.thumb strong{font-size:.86rem}.selected:after,.toolbar .rule,#full span,#fit .icon:first-child,#tips .icon{display:none!important}.thumb.selected strong{padding:0}}
 @media(max-width:660px) {#shell{grid-template-columns:1fr;grid-template-rows:4.4rem 1fr 8.9rem}aside{grid-row:3;flex-direction:row;padding:.6rem;gap:.8rem}#thumbs{display:flex;overflow:auto}#thumbs .thumb{width:12rem;flex:none}#thumbs .mini{width:100%}#thumbs strong,.sidehead,nav #catalog,.brand+.rule,nav #edit .icon{display:none}#import{width:10rem}main{grid-template-rows:4rem 1fr 5rem}.heading img{width:9rem}.toolbar{width:100%}#tips .toggle,#fit .chevron{display:none}#more{font-size:0;gap:0}#play{padding:0 .73rem}nav button{padding:0 .58rem}h1{font-size:1.05rem}}
+/* Leave the title at least four Chinese glyphs even with Windows scrollbars.
+   The selection colour and outline don't take space from the text column. */
+@media(min-width:661px) {
+  #thumbs{flex:1;container-type:size;overflow-x:hidden;scrollbar-gutter:stable}
+  #thumbs .thumb{padding-inline:.86rem .55rem;gap:.78rem}
+  #thumbs .thumb.selected{background:#edf6f3}
+  #thumbs .thumb.selected::after{display:none}
+  #thumbs .thumb strong{padding:0;font-size:clamp(12px,.97rem,23px)}
+  #thumbs .thumb.selected strong{color:#006a57}
+  #thumbs .mini{width:min(var(--picture,58%),calc(100% - .88rem - max(4.15rem, 49px)))}
+  #thumbs:has(>.thumb:nth-child(4):last-child) .thumb{
+    padding-block:.61rem;
+    --picture:clamp(48%,calc((25cqh - 1.25rem) * 1.77778),58%);
+  }
+  #import small{white-space:nowrap;font-size:clamp(11px,.91rem,21px)}
+}
+@media(max-width:660px){
+  #thumbs .thumb{padding:.45rem .65rem;align-self:center}
+  #import small{font-size:.78rem}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .hotspot {position:absolute;border-radius:1rem;background:transparent}

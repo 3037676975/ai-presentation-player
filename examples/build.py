@@ -33,7 +33,13 @@ for stem in ('Sanxingdui', 'Citrus'):
     deck = json.loads(raw)
     deck.update(format='open-html-presentation', formatVersion='1.0.0')
     for page in deck['pages']:
-        page['src'] = page['src'].replace('</head>', style + '</head>')
+        # The single-file web viewer keeps the optional original/rebuilt comparison.
+        # Embedded slides only need the HTML composition, never a screenshot over the text.
+        src, count = re.subn(r'window\.(citrusSources|ShuPosters)=\[[^\]]*\](?=</script>)',
+                             r'window.\1=[]', page['src'])
+        if count != 1:
+            raise ValueError('Unexpected comparison assets in ' + page['name'])
+        page['src'] = src.replace('</head>', style + '</head>')
     templates[stem] = deck
     manifest = dict(format=deck['format'], formatVersion=deck['formatVersion'],
                     title=deck['title'], creator='AI 演示实验室', entry='self-contained-html',

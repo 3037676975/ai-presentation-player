@@ -44,3 +44,8 @@
 .example-label>span{color:#60736d;font-weight:400;font-size:.76rem}
 @media(max-width:800px){.shelf{width:92%}.recent-open{gap:.55rem}.recent-open time{display:none}}
 @media(max-width:660px){#myFiles{width:auto;margin:0;padding:.65rem;font-size:0;gap:0}#myFiles .icon:first-child{width:1.45rem;height:1.45rem}#myFiles .icon:last-child,.resume{display:none}#examples{grid-template-columns:1fr}#files .brand{font-size:1rem}#files header{gap:0}.empty-history{flex-direction:column;gap:.35rem}.empty-history strong:after{display:none}#thumbs{margin-bottom:0}}
+.welcome{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:linear-gradient(120deg,#edf6ff,#fafdfe 46%,#e1f9f2)}
+.welcome .brand{gap:.8rem;font-size:clamp(21px,2.1rem,48px);animation:brand-in .4s cubic-bezier(.2,.7,.24,1) both}
+.welcome .brand img{width:2.8em}
+@keyframes brand-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.showing .welcome{display:none}

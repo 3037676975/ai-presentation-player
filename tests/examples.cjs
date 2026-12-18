@@ -21,7 +21,18 @@ const {pathToFileURL}=require('node:url');
         return images.some(i=>i.naturalWidth>150 && i.naturalHeight>100);
       });
       assert.ok(result,'missing artwork');
+      assert.ok(await f.locator('.slide:not([hidden])').first().evaluate(slide=>{
+        const after=getComputedStyle(slide,'::after');
+        return !document.body.classList.contains('reference') && !slide.querySelector('.paper') &&
+          after.display==='none' && after.boxShadow==='none' && getComputedStyle(slide).borderRadius==='0px';
+      }),'comparison bitmap or decorative stroke covered the live composition');
     };
+    await page.locator('#welcome').waitFor({state:'detached'});
+    assert.ok(await page.evaluate(()=>source?.sample==='Sanxingdui' && at===0 && !showing));
+    await checkPicture(live);
+    await page.screenshot({path:'test-out/Startup.png'});
+    await page.click('#myFiles');
+    await page.waitForSelector('.empty-history');
     assert.equal(await page.locator('.example-card').count(),2);
     const posters=async()=>{
       const cards=page.locator('.example-cover');
@@ -36,7 +47,35 @@ const {pathToFileURL}=require('node:url');
     await page.click('[data-example=Citrus]');
     await checkPicture(live);
     assert.equal(await page.locator('#thumbs .thumb').count(),4);
+    await page.locator('#thumbs .thumb').nth(2).click();
+    await checkPicture(live);
+    await live.locator('.causes .headline').waitFor();
+    await live.locator('body').evaluate(el=>el.ownerDocument.fonts.ready.then(()=>true));
+    for(const [width,height] of [[760,610],[1024,700],[1366,768],[1484,908]]){
+      await page.setViewportSize({width,height});
+      const fits=await page.locator('#thumbs strong').evaluateAll(labels=>labels.every(s=>
+        s.scrollWidth<=s.clientWidth+1 && s.clientWidth>0 &&
+        s.clientHeight<=parseFloat(getComputedStyle(s).lineHeight)+1));
+      assert.ok(fits,'sidebar wrapped or clipped at '+width);
+    }
+    await page.screenshot({path:'test-out/Citrus-detail.png',animations:'disabled'});
+    await page.setViewportSize({width:1920,height:1080});
+    await page.click('#play');
+    await page.waitForFunction(()=>showing && !!document.fullscreenElement);
+    await dots.first().waitFor({state:'hidden'});
+    await checkPicture(live);
+    await page.screenshot({path:'test-out/Citrus-detail-full.png',animations:'disabled'});
+    await live.locator('.causes [data-info=grading]').click();
+    await live.locator('#sheet[open]').waitFor();
+    await live.locator('#sheet .close').click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!showing && !document.fullscreenElement);
+    await page.setViewportSize({width:1440,height:900});
     await page.click('#myFiles');
+    await page.waitForSelector('.recent-open');
+    await page.click('#clearHistory');await page.click('#panel .primary');
+    await page.waitForSelector('.empty-history');
+    console.log('First open, single-line titles, rebuilt Citrus text, interactive dialog and borderless full screen passed');
     await page.click('[data-example=Sanxingdui]');
     await checkPicture(live);
     await page.click('#edit');
@@ -212,6 +251,12 @@ const {pathToFileURL}=require('node:url');
     await checkPicture(live);
     assert.equal(await page.locator('#thumbs .thumb').count(),3);
     assert.equal(await page.locator('#myFiles').isVisible(),false);
+    await page.goto(pathToFileURL(path.resolve('examples/output/Citrus.html')).href);
+    assert.equal(await page.locator('body.reference').count(),0);
+    await page.click('#refMode');
+    assert.equal(await page.locator('body.reference').count(),1);
+    await page.click('#builtMode');
+    assert.equal(await page.locator('body.reference').count(),0);
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

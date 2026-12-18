@@ -563,4 +563,4 @@ function validate(data) {
 }
 initFiles();
 if (deck) {validate(deck);showWorkspace();refresh()}
-else showFiles();
+else startPlayer();

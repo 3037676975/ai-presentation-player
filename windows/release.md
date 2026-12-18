@@ -1,18 +1,14 @@
-### 我的文件
+### 案例清晰度与放映
 
-- 打开播放器即可看到「最近播放」与「演示案例」。在预览页点击左下角「我的文件」可以返回。
-- 内置「三星堆·古蜀文明」3 页和「橘乡智变」4 页，均使用原有互动 HTML。无需另行下载案例。
-- 开始放映后，本机保留最近 20 份演示的记录、放映进度和可重新打开的副本。移除记录或清空列表只影响本机缓存。
-- 两个案例和新导出的文件统一写入 open-html-presentation 1.0.0 标记。[查看 HTML 格式说明](https://github.com/3037676975/ai-presentation-player/blob/main/docs/html-format.md)
+- 修复「橘乡智变」默认显示原稿截图、文字放大模糊和四周带黄边的问题。预览、缩略图和放映都使用 HTML 复刻层。两个独立 HTML 仍可手动切换到原稿对照。
+- 重新导入旧版橘乡智变或从本机最近播放打开旧版案例时，播放器会自动调整显示方式，保留磁盘上的原文件。
+- 侧栏缩略图根据可用空间调整，四字页名单行显示，超长标题可悬停查看。更新「我的文件」中的两张封面。
 
-### 放映操作
+### 首次启动
 
-- 在预览和放映画面上滚动鼠标滚轮即可翻页，向下前进，向上返回。弹窗和可滚动内容优先接收滚轮。
-- F5 从头放映，Shift + F5 或「开始放映」从当前页开始。数字后按 Enter 跳页，Esc 退出。
-- B 和 W 临时切换黑屏与白屏。Ctrl + P 开启画笔，Ctrl + A 恢复指针，E 清除当前页笔迹。退出放映后不保留笔迹。
+- 首次打开新版播放器会短暂显示 Logo，再自动进入「三星堆·古蜀文明」第一页预览。之后启动直接进入「我的文件」。
+- 预览不写入播放记录。按 F5 从头放映，按 Shift + F5 从当前页放映，滚轮翻页，Esc 返回。
 
-### 选择下载文件
+### 下载
 
-Windows 10 / 11 x64 下载 AI-Presentation-Player.exe。需要 .NET Framework 4.8 和 Microsoft Edge WebView2 运行时。程序未签名，可核对 SHA256SUMS.txt。
-
-浏览器离线版下载 Player.html，用新版 Edge 或 Chrome 打开。需要独立案例文件时可下载 Sanxingdui.html 和 Citrus.html。
+Windows 10 / 11 x64 下载 AI-Presentation-Player.exe，需要 .NET Framework 4.8 和 Microsoft Edge WebView2。程序未签名，发布页提供 SHA256SUMS.txt。网页版下载 Player.html。两个独立案例为 Sanxingdui.html 和 Citrus.html。

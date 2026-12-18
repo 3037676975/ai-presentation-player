@@ -3,12 +3,19 @@
   const assert=(condition, message)=>{if (!condition) throw new Error(message)};
   try {
     if (window.verifyRestart) {
+      assert(!$('files').hidden && !$('welcome'), 'startup repeated on relaunch');
       const rows=await historyList();
       assert(rows.length===1 && rows[0].at===1 && !rows[0].sample,'relaunch did not restore progress');
       await resume(rows[0]);
       assert(deck?.pages.length===3 && at===1 && current().name==='Page1','relaunch did not restore the original HTML');
       await forget();
       document.body.dataset.testResult='passed';return;
+    }
+    if ($('files').hidden) {
+      assert(source?.sample==='Sanxingdui' && at===0 && !showing,'first run example');
+      for(let n=0;n<60 && $('welcome');n++) await new Promise(resolve=>setTimeout(resolve,50));
+      assert(!$('welcome'),'intro did not finish');
+      $('myFiles').click();
     }
     assert(!$('files').hidden && $('examples').children.length===2,'files home and two examples');
     assert(!document.querySelector('.offline'),'obsolete offline label');

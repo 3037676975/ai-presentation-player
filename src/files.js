@@ -203,3 +203,30 @@ function initFiles(){
     await queueHistory(()=>forget());await renderHistory();
   });
 }
+
+// Only the application receives a first-open tour. Exported decks open directly.
+function startPlayer() {
+  const key='presentation.intro.seen';
+  try { if(localStorage.getItem(key)) return showFiles() } catch {}
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const intro=el('div','welcome');
+  intro.id='welcome';intro.setAttribute('role','status');
+  intro.append(document.querySelector('#shell .brand').cloneNode(true));
+  if(!reduce) document.body.append(intro);
+  openExample('Sanxingdui');
+  try { localStorage.setItem(key,'1') } catch {}
+  if(reduce) return;
+
+  // Decode the real first slide behind the logo. Allow immediate input and
+  // bound the wait even on slow devices or a background tab.
+  const frame=slideCache.get(current()).querySelector('iframe');
+  const skip=()=>{intro.remove();window.removeEventListener('keydown',skip,true)};
+  window.addEventListener('keydown',skip,true);
+  intro.addEventListener('click',skip);
+  const delay=ms=>new Promise(done=>setTimeout(done,ms));
+  const ready=new Promise(done=>frame.addEventListener('load',done,{once:true}));
+  Promise.race([Promise.all([ready,delay(480)]),delay(1400)]).then(()=>{
+    if (!intro.isConnected) return;
+    intro.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-out',fill:'forwards'}).finished.then(skip,skip);
+  });
+}
