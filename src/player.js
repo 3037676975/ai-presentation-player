@@ -112,7 +112,7 @@ function go(i, force=false) {
     if (autoTimer) stopAuto();
     toast(i<0?'已经是第一页':'已经是最后一页',1450); return;
   }
-  if (at===i && !force) return;
+  if (at===i && !force) {layout();return;}
   at=i;
   const pageNo = (at+1)+' / '+deck.pages.length;
   for (const id of ['pos','page','presentPos']) $(id).textContent = pageNo;
@@ -227,11 +227,14 @@ function edit() {
   para('编辑只影响本次演示。可通过「分享」保存为独立 HTML，保留名称、顺序和备注。');
   actions(button('取消',closeDialog),button('应用修改',()=>{save();closeDialog();refresh(at);toast('已应用修改，可通过分享导出')},'primary'));
 }
-function saveDeck() {
+function deckHTML() {
   const doc=initial.cloneNode(true);
   doc.querySelector('#deck').textContent=JSON.stringify(deck).replace(/</g,'\\u003c');
   doc.querySelector('title').textContent=deck.title;
-  const blob=new Blob(['<!doctype html>\n', doc.outerHTML],{type:'text/html;charset=utf-8'});
+  return '<!doctype html>\n' + doc.outerHTML;
+}
+function saveDeck() {
+  const blob=new Blob([deckHTML()],{type:'text/html;charset=utf-8'});
   const url=URL.createObjectURL(blob), link=el('a');
   link.href=url;
   link.download=(deck.title.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim()||'演示')+'.html';
@@ -303,7 +306,7 @@ document.querySelectorAll('[data-do]').forEach(b=>b.onclick=({prev,next,stop,cat
 function keyAction(key) {
   if ($('modal').open) return false;
   if (menuAnchor && key==='Escape') {closeMenu();return true}
-  const action=({ArrowLeft:prev,ArrowUp:prev,PageUp:prev,ArrowRight:next,ArrowDown:next,PageDown:next,
+  const action=({__proto__:null,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,ArrowRight:next,ArrowDown:next,PageDown:next,
     ' ':next,Home:()=>go(0),End:()=>go(deck.pages.length-1),Escape:stop,F5:()=>play(),g:catalog,G:catalog,'?':help})[key];
   if (typeof action==='function') {action();return true}
   return false;

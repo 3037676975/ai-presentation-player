@@ -15,6 +15,7 @@ $argsList = @(
     '/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',
     '/out:dist\AI-Presentation-Player.exe','/win32icon:windows\cloud.ico',
     '/win32manifest:windows\app.manifest','/reference:System.Windows.Forms.dll',
+    '/resource:tests\smoke.js,smoke.js',
     '/reference:System.Drawing.dll','/resource:dist\Player.html,Player.html',
     "/resource:$loader,WebView2Loader.dll"
 )

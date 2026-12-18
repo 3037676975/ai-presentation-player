@@ -1,2 +1,51 @@
-# ai-presentation-player
-AI 演示实验室 · Windows 10/11 离线演示播放器，支持交互 HTML、图片和基础 PPTX 预览。
+# AI 演示实验室 · Windows 播放器
+
+面向讲解与现场放映的轻量桌面程序。双击打开，导入自包含 HTML、图片或 PPTX，直接从当前页放映。内置三页「三星堆 · 古蜀文明」示例。
+
+[获取 Windows 版本](https://github.com/3037676975/ai-presentation-player/releases/latest) · [查看构建记录](https://github.com/3037676975/ai-presentation-player/actions)
+
+## 启动
+
+下载 `AI-Presentation-Player.exe`，在 Windows 10 / 11 **64 位 x64** 上双击运行。程序使用 .NET Framework 4.8 和 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。缺少运行时的电脑需先安装。没有代码签名，请从本仓库下载并核对同一版本的 SHA256SUMS.txt。
+
+不安装运行时也可下载 `Player.html`，用新版 Edge 或 Chrome 打开。两个版本都随附示例与界面资源，播放器无需登录或在线服务。
+
+## 快速上手
+
+1. 点击左侧「导入演示」或将文件拖入窗口。多选图片、独立的 HTML 文件可组成多页演示。「更多 → 追加页面」可继续添加。
+2. 点击缩略图、目录或底部箭头预览。「交互提示」控制内置示例的点击提示。「全屏」保留工作区，「开始放映」隐藏工作区。
+3. 「修改演示」可改演示名和页名，前后移页、替换、删除或写备注。修改保存在内存中，关闭前请用「分享」导出离线 HTML。导出的文件包含备注与脚本，分享前请确认内容。
+4. 放映时点击画面左侧返回，其他位置前进。交互 HTML 页面保留自己的鼠标事件，可用底部浮动栏翻页或退出。自动放映每 6 秒翻页，到末页时停止。
+
+| 快捷键 | 功能 |
+| --- | --- |
+| Ctrl + O / Ctrl + S | 导入 / 导出 |
+| ← →、PageUp / PageDown、空格 | 翻页 |
+| Home / End | 首页 / 末页 |
+| F5 / Esc | 从当前页放映 / 退出 |
+| G / ? | 目录 / 指南 |
+
+## 格式范围
+
+- 每个 HTML 文件作为一张交互页面嵌入，支持内联 CSS、JavaScript 和数据 URI。依赖相对目录、外链资源、网络请求或本地存储的网页可能不完整。请使用可信文件。播放器导出的 HTML 可以重新导入继续编排。
+- 图片支持 PNG、JPEG、WebP 与 GIF。原样展示建议使用从 PowerPoint 批量导出的 PNG，按文件名排序后导入。
+- PPTX 是本地静态预览，按演示顺序解析文字、内嵌位图和基础形状。母版、组合、图表、字体、复杂排版、动画与音视频可能被简化或省略。当前不写回源 PPTX，不含在线 AI 服务。
+- 一次导入最多 150 个文件，合计 100 MB，单个演示最多 200 页。PPTX 另有限制，详见 `src/pptx.js`。
+- Windows 首次运行会在 `%LOCALAPPDATA%\AIPresentationLab\Player` 下缓存内置程序资源和 WebView2 配置。导入的内容由本机处理，分享会生成文件，不会自动上传。
+
+## 从源码构建
+
+Windows x64 环境需 Python 3、NuGet CLI、.NET Framework 4.8 和 WebView2。先将 Python 及 NuGet CLI 加入 PATH，随后在 PowerShell 中执行
+
+```powershell
+.\windows\build.ps1
+.\tests\windows.ps1
+```
+
+程序位于 `dist`。构建脚本获取指定版本的 Microsoft WebView2 SDK，内嵌托管程序集与 x64 Loader，并随构建输出提供 SDK 许可文本。
+
+仅构建离线页面可在任意安装了 Python 3 的系统执行 `python build.py`。界面、交互和 PPTX 解析代码在 `src`，Windows 宿主在 `windows`。仓库的 Windows 工作流会执行编译和原生启动测试。
+
+## 素材与许可
+
+示例画面与标识取自本项目的设计稿。代码及素材未另行授予开源许可。Microsoft Edge WebView2 SDK 遵循其随附许可。

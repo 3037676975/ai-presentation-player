@@ -20,7 +20,7 @@ internal static class Program
     internal static bool Testing;
     internal static int Code = 1;
 
-    static byte[] Resource(string name)
+    internal static byte[] Resource(string name)
     {
         using (Stream input = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
         using (MemoryStream output = new MemoryStream())
@@ -176,17 +176,17 @@ internal sealed class PlayerWindow : Form
                 try {
                     if (!e.IsSuccess) throw new IOException(e.WebErrorStatus.ToString());
                     if (Program.Testing) {
-                        string result = await core.ExecuteScriptAsync(
-                            @"(() => {
-                                const total = document.querySelectorAll('.thumb').length;
-                                const visible = document.querySelector('#stage').clientWidth > 200;
-                                document.querySelector('#next').click();
-                                const next = document.querySelector('#pos').textContent.startsWith('2');
-                                document.querySelector('#prev').click();
-                                const loaded = document.querySelector('#stage img').naturalWidth > 500;
-                                return [total,visible,next,loaded];
-                            })()");
-                        if (result != "[3,true,true,true]") throw new Exception("UI test: " + result);
+                        await System.Threading.Tasks.Task.Delay(400);
+                        using (FileStream stream = File.Create("preview.jpg")) {
+                            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
+                        }
+                        await core.ExecuteScriptAsync(System.Text.Encoding.UTF8.GetString(Program.Resource("smoke.js")));
+                        string result = "null";
+                        for (int i=0; i<120 && result=="null"; i++) {
+                            await System.Threading.Tasks.Task.Delay(100);
+                            result = await core.ExecuteScriptAsync("document.body.dataset.testResult || null");
+                        }
+                        if (result != "\"passed\"") throw new Exception("UI test: " + result);
                         Program.Code = 0;
                         Close();
                     } else { Program.Code = 0; view.Focus(); }
