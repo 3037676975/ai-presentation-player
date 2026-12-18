@@ -17,7 +17,7 @@ internal static class Program
     internal const string Name = "AI 演示实验室";
     internal static readonly string Root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AIPresentationLab", "Player");
-    internal static bool Testing;
+    internal static bool Testing, TestRestart;
     internal static int Code = 1;
 
     internal static byte[] Resource(string name)
@@ -77,6 +77,7 @@ internal static class Program
     static int Main(string[] args)
     {
         Testing = Array.IndexOf(args, "--smoke-test") >= 0;
+        TestRestart = Testing && Array.IndexOf(args, "--verify-resume") >= 0;
         AppDomain.CurrentDomain.AssemblyResolve += Resolve;
         try {
             Application.EnableVisualStyles();
@@ -188,6 +189,7 @@ internal sealed class PlayerWindow : Form
                         using (FileStream stream = File.Create("preview.jpg")) {
                             await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
                         }
+                        if (Program.TestRestart) await core.ExecuteScriptAsync("window.verifyRestart = true");
                         await core.ExecuteScriptAsync(System.Text.Encoding.UTF8.GetString(Program.Resource("smoke.js")));
                         string result = "null";
                         for (int i=0; i<350 && result=="null"; i++) {

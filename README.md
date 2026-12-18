@@ -1,8 +1,8 @@
 # AI 演示实验室 · Windows 播放器
 
-面向讲解与现场放映的轻量桌面程序。双击打开，导入自包含 HTML、图片或 PPTX，直接从当前页放映。内置三页「三星堆 · 古蜀文明」示例。
+面向讲解与现场放映的轻量桌面程序。双击打开，导入自包含 HTML、图片或 PPTX，直接从当前页放映。从「我的文件」继续上次的放映，或直接打开原版三星堆与橘乡智变 HTML 案例。
 
-[获取 Windows 版本](https://github.com/3037676975/ai-presentation-player/releases/latest) · [查看构建记录](https://github.com/3037676975/ai-presentation-player/actions)
+[下载 Windows x64 播放器](https://github.com/3037676975/ai-presentation-player/releases/latest/download/AI-Presentation-Player.exe) · [HTML 演示格式 1.0.0](docs/html-format.md) · [查看构建记录](https://github.com/3037676975/ai-presentation-player/actions)
 
 ![Windows 版播放器运行画面](docs/windows.jpg)
 
@@ -12,7 +12,17 @@
 
 不安装运行时也可下载 `Player.html`，用新版 Edge 或 Chrome 打开。两个版本都随附示例与界面资源，播放器无需登录或在线服务。
 
-## 导入示例
+## 我的文件
+
+进入播放器即可看到「最近播放」和「演示案例」。在预览页点击左下角「我的文件」返回，点「返回预览」可继续查看当前演示。
+
+- **最近播放** 只记录开始放映的演示。点击记录会打开上次放映的页面，按 F5 继续。最多保留 20 条，重复播放同一份文件会更新位置。导入的文件按文件名和内容区分。
+- **本机副本** 在播放器本地保存。移动原文件后仍可继续查看。原文件有更新时请重新导入。移除或清空记录会删除相应的缓存副本，不会删除原文件和内置案例。重要修改请另存为 HTML。
+- **隐私和存储** 播放记录不上传，也不会随分享文件导出。Windows 版与浏览器版分别存储。清理本机应用数据、清除站点数据或使用隐私浏览可能丢失记录。空间不足时会提示部分记录仅在本次会话中可用。早期版本没有保存的记录无法追溯。
+
+## 两个互动案例
+
+在「我的文件」点击案例卡片即可进入预览。两份演示均已内置在 EXE 和网页版中。
 
 在 [发布页](https://github.com/3037676975/ai-presentation-player/releases/latest) 下载 Sanxingdui.html（三星堆 · 古蜀文明，3 页）或 Citrus.html（橘乡智变，4 页）。将文件拖入播放器即可翻页和点击互动。运行 `python examples/build.py` 可从仓库模板与资源生成两个独立 HTML 文件，输出到 `examples/output/`。
 
@@ -32,9 +42,15 @@
 | H | 显示或隐藏交互圆点 |
 | G / ? | 目录 / 指南 |
 
+## HTML 演示格式
+
+我们沿用三星堆 HTML 的 `open-html-presentation` 格式标记。格式版本为 `1.0.0`，两个案例和播放器新导出的文件都使用此标记。普通 HTML 可直接作为一页导入，多页文件用 `#deck` 提供页序和页面内容。
+
+**[阅读文件结构、字段、交互与离线打包说明](docs/html-format.md)**
+
 ## 格式范围
 
-- 每个 HTML 文件作为一张交互页面嵌入，支持内联 CSS、JavaScript 和数据 URI。依赖相对目录、外链资源、网络请求或本地存储的网页可能不完整。请使用可信文件。播放器导出的 HTML 可以重新导入继续编排。
+- 普通 HTML 文件作为一张交互页面嵌入，支持内联 CSS、JavaScript 和数据 URI。依赖相对目录、外链资源、网络请求或本地存储的网页可能不完整。请使用可信文件。播放器导出的 HTML 可以重新导入继续编排。
 - 图片支持 PNG、JPEG、WebP 与 GIF。原样展示建议使用从 PowerPoint 批量导出的 PNG，按文件名排序后导入。
 - PPTX 是本地静态预览，按演示顺序解析文字、内嵌位图和基础形状。母版、组合、图表、字体、复杂排版、动画与音视频可能被简化或省略。当前不写回源 PPTX，不含在线 AI 服务。
 - 一次导入最多 150 个文件，合计 100 MB，单个演示最多 200 页。PPTX 另有限制，详见 `src/pptx.js`。

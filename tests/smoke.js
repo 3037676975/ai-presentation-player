@@ -2,6 +2,14 @@
 (async () => {
   const assert=(condition, message)=>{if (!condition) throw new Error(message)};
   try {
+    if (window.verifyRestart) {
+      const rows=await historyList();
+      assert(rows.length===1 && rows[0].at===1 && !rows[0].sample,'relaunch did not restore progress');
+      await resume(rows[0]);
+      assert(deck?.pages.length===3 && at===1 && current().name==='Page1','relaunch did not restore the original HTML');
+      await forget();
+      document.body.dataset.testResult='passed';return;
+    }
     assert(!$('files').hidden && $('examples').children.length===2,'files home and two examples');
     assert(!document.querySelector('.offline'),'obsolete offline label');
     await forget();
@@ -82,6 +90,10 @@
     await loadFiles([new File([fixture],'基础.pptx')],-3);
     assert(deck.pages.length===2&&current().name==='预览2'&&deck.pages[1].name==='预览1','PPTX slide order');
     assert(current().src.startsWith('data:image/'),'PPTX image');
+    await loadFiles([saved],-3);
+    await play();next();stop();
+    await pendingHistory;
+    assert((await historyList())[0]?.at===1,'did not save last position');
     document.body.dataset.testResult='passed';
   } catch(e) {document.body.dataset.testResult='failed: '+e.message+' '+e.stack}
 })();

@@ -24,6 +24,9 @@ const {pathToFileURL}=require('node:url');
     };
     assert.equal(await page.locator('.example-card').count(),2);
     for (const key of ['Sanxingdui','Citrus']) await checkPicture(frame('[data-example='+key+'] iframe'));
+    for (const key of ['Sanxingdui','Citrus']) {
+      await page.locator('[data-example='+key+'] .example-cover').screenshot({path:'test-out/'+key+'-poster.png'});
+    }
     await page.screenshot({path:'test-out/MyFiles.png'});
     await page.click('[data-example=Citrus]');
     await checkPicture(live);
@@ -112,6 +115,7 @@ const {pathToFileURL}=require('node:url');
     await page.reload();
     await page.waitForSelector('.recent-open');
     assert.equal(await page.locator('.recent-open').count(),2);
+    for(const key of ['Sanxingdui','Citrus']) await checkPicture(frame('[data-example='+key+'] iframe'));
     await page.screenshot({path:'test-out/Recent.png'});
     await page.locator('.recent-open').first().click();
     await page.waitForFunction(()=>deck?.pages.length===4 && at===1);

@@ -18,3 +18,12 @@ if ($proc.ExitCode -ne 0) {
     throw "Player exited with $($proc.ExitCode)"
 }
 Write-Host 'Native startup, embedded assets and page navigation passed.'
+
+Write-Host 'Reopening the Windows player with the same test profile'
+$again = Start-Process "$pwd\dist\AI-Presentation-Player.exe" -ArgumentList '--smoke-test','--verify-resume' -WorkingDirectory $pwd -PassThru
+if (!$again.WaitForExit(60000)) { $again.Kill(); throw 'Timed out while testing playback history' }
+if ($again.ExitCode -ne 0) {
+    if (Test-Path smoke-error.log) {Get-Content smoke-error.log}
+    throw "History test failed with $($again.ExitCode)"
+}
+Write-Host 'History and the last slide survived an EXE restart.'
