@@ -38,6 +38,8 @@
     await loadFiles([new File(['<button>HTML slide</button>'],'互动.html',{type:'text/html'})],-1);
     const frame=$('stage').querySelector('iframe');
     assert(frame && frame.sandbox.contains('allow-scripts')&&!frame.sandbox.contains('allow-same-origin'),'HTML sandbox');
+    const htmlThumb=$('thumbs').querySelector('.html-mini iframe');
+    assert(htmlThumb && htmlThumb.sandbox.length===0 && !htmlThumb.srcdoc.includes('<script'),'safe HTML thumbnail preview');
     const image=await new Promise(resolve=>{
       const c=document.createElement('canvas');c.width=300;c.height=180;
       c.toBlob(resolve,'image/png');

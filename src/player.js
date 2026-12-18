@@ -12,6 +12,7 @@ const demo = () => ({
 const initial = document.documentElement.cloneNode(true);
 let deck = JSON.parse($('deck').textContent) || demo();
 let at = 0, mode = 'fit', showing = false, hints = true, dirty = false, busy = false;
+const slideCache = new WeakMap();
 let autoTimer, toastTimer, hideTimer, menuAnchor, wasFull = false, replaceIndex = -1;
 const current = () => deck.pages[at];
 const el = (tag, cls, text) => {
@@ -43,6 +44,7 @@ function thumbnail(p, i) {
   const image = el('span','mini');
   const pic = art[p.kind] || (p.kind === 'image' && p.src);
   if (pic) image.style.backgroundImage = 'url("' + pic + '")';
+  else if (p.kind === 'html') { image.classList.add('html-mini'); const frame=el('iframe','mini-frame'); frame.title=p.name+' 页面缩略图'; frame.loading='lazy'; frame.setAttribute('sandbox',''); frame.tabIndex=-1; frame.srcdoc=thumbnailHTML(p.src); image.append(frame); }
   else image.textContent = 'HTML';
   image.append(el('em','',String(i+1).padStart(2,'0')));
   b.append(image,el('strong','',p.name));
@@ -50,6 +52,13 @@ function thumbnail(p, i) {
   b.setAttribute('aria-current',i===at?'page':'false');
   b.classList.toggle('selected',i===at);
   return b;
+}
+function thumbnailHTML(source) {
+  const doc=new DOMParser().parseFromString(source,'text/html');
+  doc.querySelectorAll('script,iframe,frame,object,embed,form,meta[http-equiv="refresh"]').forEach(node=>node.remove());
+  doc.querySelectorAll('link[rel="stylesheet"]').forEach(node=>node.remove());
+  const style=doc.createElement('style'); style.textContent='html,body{margin:0!important;width:100%!important;height:100%!important;overflow:hidden!important}*{animation:none!important;transition:none!important;caret-color:transparent!important;cursor:default!important}';
+  (doc.head||doc.documentElement).append(style); return '<!doctype html>\n'+doc.documentElement.outerHTML;
 }
 function refresh(target=0) {
   $('title').textContent = deck.title;
@@ -79,22 +88,26 @@ function story(p) {
   return div;
 }
 function createSlide(p) {
+  if (slideCache.has(p)) return slideCache.get(p);
+  const layer=el('div','slide-layer');
+  let content;
   if (p.kind==='html') {
-    const f = el('iframe');
-    f.title = p.name;
-    f.setAttribute('sandbox','allow-scripts');
-    f.referrerPolicy = 'no-referrer';
-    // Imported files get an opaque origin. No host APIs or external resource dependencies.
-    f.srcdoc = '<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">' +
-      '<script>window.addEventListener("keydown",function(e){if(!e.defaultPrevented&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!e.target.isContentEditable)parent.postMessage({playerKey:e.key},"*")})<\/script>' + p.src;
-    return f;
+    content=el('iframe','slide');
+    content.title=p.name;
+    content.setAttribute('sandbox','allow-scripts');
+    content.referrerPolicy='no-referrer';
+    content.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">' +
+      '<script>window.addEventListener("keydown",function(e){if(!e.defaultPrevented&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!e.target.isContentEditable)parent.postMessage({playerKey:e.key},"*")})<\\/script>' + p.src;
+  } else if (p.kind==='land'||p.kind==='bird') {
+    content=story(p); content.classList.add('slide');
+  } else {
+    content=el('img',p.kind==='cover'?'slide cover':'slide');
+    content.src=p.kind==='cover'?art.cover:p.src;
+    content.alt=p.name; content.draggable=false;
   }
-  if (p.kind==='land'||p.kind==='bird') return story(p);
-  const img = el('img',p.kind==='cover'?'cover':'');
-  img.src = p.kind==='cover'?art.cover:p.src;
-  img.alt = p.name;
-  img.draggable = false;
-  return img;
+  layer.append(content);
+  slideCache.set(p,layer);
+  return layer;
 }
 function layout() {
   const box = $('viewport'), stage = $('stage');
@@ -119,13 +132,14 @@ function go(i, force=false) {
   for (const [idx,b] of Array.from($('thumbs').children).entries()) {
     b.classList.toggle('selected',idx===at);
     b.setAttribute('aria-current',idx===at?'page':'false');
-    if (idx===at) b.scrollIntoView({block:'nearest',inline:'nearest'});
+    if (idx===at) { const r=b.getBoundingClientRect(), box=$('thumbs').getBoundingClientRect(); if(r.top<box.top||r.bottom>box.bottom)b.scrollIntoView({block:'nearest'}); }
   }
   layout();
   const slide = createSlide(current());
-  slide.classList.add('slide');
+  for (const layer of $('stage').children) layer.hidden=true;
+  slide.hidden=false;
+  if (!slide.isConnected) $('stage').append(slide);
   if (!force) slide.classList.add('transition');
-  $('stage').replaceChildren(slide);
   if (current().kind==='cover') {
     for (const [kind,region,label] of [['bird','mask','查看青铜面具'],['land','museum','探索古蜀文明']]) {
       const idx=deck.pages.findIndex(item=>item.kind===kind);
@@ -133,7 +147,8 @@ function go(i, force=false) {
       const spot=button('',()=>go(idx),'hotspot '+region);
       spot.setAttribute('aria-label',label);
       spot.dataset.caption=label+'  →';
-      $('stage').append(spot);
+      spot.append(el('span','hotspot-dot'));
+      slide.append(spot);
     }
   }
   $('viewport').scrollTo(0,0);
@@ -307,10 +322,7 @@ $('tips').onclick=()=>{
   $('stage').querySelectorAll('.story button').forEach(b=>b.classList.toggle('hint',hints));
   toast(hints?'将鼠标移到封面面具或博物馆上，可查看交互提示':'已关闭交互提示',1800);
 };
-$('full').onclick=async()=>{
-  try { if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
-  catch {toast('当前环境不支持全屏') }
-};
+$('full').onclick=()=>{ if (showing) stop(); else play(); };
 $('edit').onclick=edit;$('play').onclick=()=>play();$('share').onclick=share;
 $('prev').onclick=prev;$('next').onclick=next;$('page').onclick=$('catalog').onclick=catalog;
 document.querySelectorAll('[data-do]').forEach(b=>b.onclick=({prev,next,stop,catalog,close:closeDialog})[b.dataset.do]);
