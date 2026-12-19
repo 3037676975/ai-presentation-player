@@ -1,6 +1,14 @@
 'use strict';
 // This function runs in an opaque-origin iframe. It must be self-contained.
-function slideRuntime(preview,handlesNavigation,wheelDelta) {
+function slideRuntime(preview,handlesNavigation,wheelDelta,fonts) {
+  for(const f of fonts||[]){
+    try{
+      const raw=atob(f.data),bytes=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+      const face=new FontFace(f.family,bytes,{weight:f.weight,style:f.style});
+      document.fonts.add(face);
+    }catch{}
+  }
   let presenting=false, active=false, hints=false, root, pending=false;
   const controls='button:not(:disabled),[role="button"],a[href],[onclick],[data-hotspot]';
   function mark() {
@@ -133,7 +141,7 @@ function htmlFrame(p,preview=false) {
     else extraStyle='<style>'+style+'</style>';
   }
   frame.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+
-    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+','+wheelDelta.toString()+')<'+'/script>'+html;
+    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+','+wheelDelta.toString()+','+JSON.stringify(p.fonts||[]).replace(/</g,'\\u003c')+')<'+'/script>'+html;
   return frame;
 }
 function sendState(layer) {

@@ -355,6 +355,13 @@ function deckHTML() {
   const manifest=doc.ownerDocument.createElement('script');
   manifest.type='application/json';manifest.id='html-presentation-manifest';
   const file={...deck,format:'open-html-presentation',formatVersion:'1.0.0'};
+  const sets=[];
+  file.pages=deck.pages.map(p=>{
+    if(!p.fonts?.length)return p;
+    if(!sets.includes(p.fonts))sets.push(p.fonts);
+    return {...p,fonts:undefined,fontSet:sets.indexOf(p.fonts)};
+  });
+  if(sets.length)file.fontSets=sets;
   manifest.textContent=JSON.stringify({format:file.format,formatVersion:file.formatVersion,
     title:file.title,creator:'AI 演示实验室',entry:'self-contained-html',deckId:'deck',
     packaging:{singleFile:true,assetsEmbedded:true,externalRuntimeDependencies:[]},
@@ -388,7 +395,7 @@ function help() {
   para('在预览画面或放映画面上滚动鼠标滚轮即可翻页。放映时按 B 或 W 临时遮屏，再按一次恢复。笔迹在退出放映时清除。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 由内置的 PPTXjs 离线渲染。支持母版、分组和中文字体。缺少原字体时会替换，复杂图表可能有差异，原生动画和音视频暂不播放。');
-  para('AI 演示实验室 · Windows 播放器 0.4.1');
+  para('AI 演示实验室 · Windows 播放器 0.4.2');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -564,6 +571,11 @@ function validate(data) {
   for(const p of data.pages) {
     if (!p||typeof p.name!=='string'||(p.notes!=null && typeof p.notes!=='string')||!(p.ratio>0&&Number.isFinite(p.ratio))||
         !['image','html','cover','land','bird'].includes(p.kind)) fail();
+    if(p.fontSet!=null){
+      if(!Number.isInteger(p.fontSet)||!Array.isArray(data.fontSets?.[p.fontSet]))fail();
+      p.fonts=data.fontSets[p.fontSet];delete p.fontSet;
+    }
+    if(p.fonts!=null&&!Array.isArray(p.fonts))fail();
     if (p.kind==='html'&&typeof p.src!=='string') fail();
     if (p.kind==='image'&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(p.src)) fail();
   }

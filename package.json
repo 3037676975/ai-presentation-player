@@ -1,7 +1,16 @@
 {
-  "name":"ai-presentation-player",
-  "private":true,
-  "scripts":{"bundle":"node build-renderer.cjs"},
-  "dependencies":{"@meshesha/pptxjs":"2.0.0","fflate":"0.8.4"},
-  "devDependencies":{"esbuild":"0.25.12","playwright-core":"1.55.0"}
+  "name": "ai-presentation-player",
+  "private": true,
+  "scripts": {
+    "bundle": "node build-renderer.cjs"
+  },
+  "dependencies": {
+    "@meshesha/pptxjs": "2.0.0",
+    "fflate": "0.8.4",
+    "mtx-decompressor": "1.9.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "1.55.0"
+  }
 }

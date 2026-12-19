@@ -69,7 +69,7 @@
 
 - 普通 HTML 文件作为一张交互页面嵌入，支持内联 CSS、JavaScript 和数据 URI。依赖相对目录、外链资源、网络请求或本地存储的网页可能不完整。请使用可信文件。播放器导出的 HTML 可以重新导入继续编排。
 - 图片支持 PNG、JPEG、WebP 与 GIF。
-- PPTX 使用内嵌 [PPTXjs](https://github.com/meshesha/PPTXjs) 按原稿页序离线生成 HTML 与 SVG。支持母版与版式背景、中文字体与字重、组合缩放、内嵌图片裁切和透明度。可将结果另存为自包含 HTML。部分不兼容页面会自动使用简化预览并提示。**从旧版升级后，请重新导入原始 PPTX**，旧记录保存的图片不会自行更新。
+- PPTX 使用内嵌 [PPTXjs](https://github.com/meshesha/PPTXjs) 按原稿页序离线生成 HTML 与 SVG。使用 [mtx-decompressor 1.9.0](https://github.com/ChristopherVR/mtx-decompressor)（MPL-2.0）读取部分嵌入式 EOT 字体。导出的 HTML 可能包含字体数据，分发前请确认授权。支持母版与版式背景、中文字体与字重、组合缩放、内嵌图片裁切和透明度。可将结果另存为自包含 HTML。部分不兼容页面会自动使用简化预览并提示。**从旧版升级后，请重新导入原始 PPTX**，旧记录保存的图片不会自行更新。
 - PPTX 为静态放映，不写回原稿，不执行宏。缺少原字体时会使用替代字体，图表、特殊形状和复杂文本排版可能有差异。暂不还原 PPTX 原生动画和音视频。自包含 HTML 演示继续支持交互。
 - 一次导入最多 150 个文件，合计 100 MB，单个演示最多 200 页。PPTX 另有限制，详见 `src/pptx.js`。
 - Windows 首次运行会在 `%LOCALAPPDATA%\AIPresentationLab\Player` 下缓存内置程序资源和 WebView2 配置。导入的内容由本机处理，分享会生成文件，不会自动上传。

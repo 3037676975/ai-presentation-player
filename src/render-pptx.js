@@ -76,9 +76,28 @@ const pptxPages=(()=>{
           for(const span of para.querySelectorAll('span.text-block'))span.style.whiteSpace='pre';
       }
     }
+    const paragraphs=all(child(shape,'txBody'),'p');
+    root.querySelectorAll('.slide-prgrph').forEach((line,i)=>{
+      const pp=child(paragraphs[i],'pPr'),spacing=child(pp,'lnSpc');
+      const pct=+attr(child(spacing,'spcPct'),'val')||100000,pts=+attr(child(spacing,'spcPts'),'val');
+      line.style.lineHeight=pts?pts/75+'px':String(1.2*pct/1e5);
+      if(spacing)line.style.padding='0';
+      if(!child(pp,'spcBef')&&!child(pp,'spcAft'))line.style.margin='0';line.style.flexShrink='0';
+      for(const box of line.children)box.style.height='auto';
+      if(line.children.length===2&&child(pp,'buChar')){
+        const bullet=line.firstElementChild,margin=+attr(pp,'marL')/9525;
+        bullet.style.flex='0 0 '+margin+'px';
+        bullet.style.padding='0';
+        if(bullet.firstElementChild)bullet.firstElementChild.style.lineHeight='inherit';
+        line.lastElementChild.style.paddingLeft='0';
+        line.lastElementChild.style.minWidth='0';
+      }
+    });
     const spans=root.querySelectorAll('span.text-block');
-    spans.forEach((span,i)=>{
-      const info=metadata[i];
+    let index=0;
+    spans.forEach(span=>{
+      if(!span.textContent.trim()&&metadata[index]?.text.trim())return;
+      const info=metadata[index++];
       if(!info)return;
       const {family,bold,chinese,size}=info;
       const font=family && !family.startsWith('+') ? family.replace(/["'\\;{}<>]/g,'').slice(0,100):'';
@@ -93,7 +112,7 @@ const pptxPages=(()=>{
       else if(bold!=null||chinese)span.style.fontWeight='400';
       if(chinese){
         span.lang='zh-CN';
-        span.style.lineHeight='1.16';
+        span.style.lineHeight='inherit';
         const wrapper=span.closest('.slide-prgrph');
         if(wrapper && !wrapper.style.fontSize){
           wrapper.style.fontSize=span.style.fontSize.endsWith('px')?span.style.fontSize:'16px';
@@ -130,24 +149,60 @@ const pptxPages=(()=>{
         node.style.fontWeight='400';
     }
   }
-  // PPTXjs handles translation and rotation. Also apply the child coordinate
-  // scale for resized groups, including groups nested inside another group.
-  function scaleGroups(root,doc){
+
+  // Convert group coordinates to EMUs before drawing. CSS scaling also
+  // scales font sizes and pen widths, which are already in physical units.
+  function normalizeGroups(doc,pkg,file){
     const groups=all(doc,'grpSp');
     for(const group of groups){
-      const xf=first(child(group,'grpSpPr'),'xfrm');
-      const ext=child(xf,'ext'),ch=child(xf,'chExt'),off=child(xf,'chOff');
-      const sx=+attr(ext,'cx')/+attr(ch,'cx'),sy=+attr(ext,'cy')/+attr(ch,'cy');
-      if(!(sx>0&&sy>0&&isFinite(sx)&&isFinite(sy))||(sx===1&&sy===1))continue;
-      const key=idOf(group);
-      if(!/^\d+$/.test(key))continue;
-      const box=root.querySelector('[data-shape-id="'+key+'"] > .group');
-      if(!box)continue;
-      const rotated=!!Number(attr(xf,'rot'));
-      const layer=document.createElement('div');
-      layer.style.cssText='position:absolute;inset:0;transform-origin:'+(rotated?'0 0':+attr(off,'x')/9525+'px '+ +attr(off,'y')/9525+'px')+';transform:scale('+sx+','+sy+')';
-      layer.append(...box.childNodes);box.append(layer);
+      const groupStyle=child(group,'grpSpPr');
+      const fill=child(groupStyle,'solidFill')||child(groupStyle,'noFill');
+      if(fill)for(const shape of group.children){
+        const inherit=child(child(shape,'spPr')||child(shape,'grpSpPr'),'grpFill');
+        if(inherit)inherit.replaceWith(fill.cloneNode(true));
+      }
+      const xf=first(groupStyle,'xfrm');
+      for(const axis of ['x','y']){
+        const dim='c'+axis,ch=child(xf,'chExt'),origin=child(xf,'chOff');
+        const length=+attr(child(xf,'ext'),dim),scale=length/+attr(ch,dim);
+        if(!origin||!(scale>0&&isFinite(scale)))continue;
+        for(const shape of group.children){
+          if(!['sp','cxnSp','pic','graphicFrame','grpSp'].includes(shape.localName))continue;
+          const transform=first(shape,'xfrm'),off=child(transform,'off'),size=child(transform,'ext');
+          if(off)off.setAttribute(axis,Math.round((+attr(off,axis)-Number(attr(origin,axis)))*scale));
+          if(size)size.setAttribute(dim,Math.round(+attr(size,dim)*scale));
+        }
+        origin.setAttribute(axis,'0');ch.setAttribute(dim,length);
+      }
     }
+    if(groups.length)pkg.setText(file,new XMLSerializer().serializeToString(doc));
+  }
+  function embeddedFonts(pkg){
+    const rels=all(xml(pkg,'ppt/_rels/presentation.xml.rels'),'Relationship');
+    let faces=[],remaining=24*1024*1024;
+    for(const entry of all(xml(pkg,'ppt/presentation.xml'),'embeddedFont')){
+      const family=attr(child(entry,'font'),'typeface');
+      if(!/^[\p{L}\p{N} ._-]{1,100}$/u.test(family))continue;
+      for(const variant of ['regular','bold','italic','boldItalic']){
+        const id=attr(child(entry,variant),'r:id');
+        if(!id)continue;
+        const link=rels.find(n=>attr(n,'Id')===id&&attr(n,'Type').endsWith('/font')&&attr(n,'TargetMode')!=='External');
+        if(!link)continue;
+        try{
+          const path=new URL(attr(link,'Target'),'https://package.invalid/ppt/').pathname.slice(1);
+          const data=pkg.bytes(decodeURIComponent(path));
+          if(!data||data.length<36||data.length>remaining)continue;
+          const header=new DataView(data.buffer,data.byteOffset,data.length);
+          if(header.getUint16(34,true)!==0x504c || (header.getUint16(32,true)&0x202) || (header.getUint32(12,true)&~4))continue;
+          const bytes=PptxCore.eotToTtf(data,{maxOutputBytes:remaining});
+          remaining-=bytes.length;
+          let raw='';
+          for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
+          faces.push({family,weight:variant.startsWith('bold')?'700':'400',style:/italic/i.test(variant)?'italic':'normal',data:btoa(raw)});
+        }catch{console.warn('Unsupported embedded font')}
+      }
+    }
+    return faces;
   }
   // JPEG/PNG in a picture frame can be cropped or translucent. Coordinates
   // are relative to the uncropped image, in 100,000ths of its two dimensions.
@@ -221,13 +276,13 @@ const pptxPages=(()=>{
     const slides=PptxCore.listSlides(pkg);
     if(!slides.length)return basicPptx(file,progress);
     if(slides.length>150)throw Error('PPTX 最多支持 150 页。');
-    const pages=[],cache=new Map();
+    const pages=[],cache=new Map(),fonts=embeddedFonts(pkg);
     function part(path){if(!path)return null;if(!cache.has(path))cache.set(path,xml(pkg,path));return cache.get(path)}
     let bytes=0,fallback;
     for(const info of slides){
       progress(info.number);
       if(info.number%3===1)await new Promise(resolve=>setTimeout(resolve,0));
-      const doc=xml(pkg,info.file);
+      const doc=xml(pkg,info.file);normalizeGroups(doc,pkg,info.file);
       const layoutPath=related(pkg,info.file,'slideLayout'),masterPath=layoutPath&&related(pkg,layoutPath,'slideMaster');
       const layout=part(layoutPath),master=part(masterPath),theme=part(masterPath&&related(pkg,masterPath,'theme'));
       const {width,height,css,slides:[slide]}=PptxCore.renderPresentation(pkg,{
@@ -240,7 +295,11 @@ const pptxPages=(()=>{
         pages.push(fallback[info.number-1]);continue;
       }
       const root=cleanSlide(slide.html);
-      scaleGroups(root,doc);
+      for(const drawing of root.querySelectorAll('svg.drawing')){
+        if(!parseFloat(drawing.style.width))drawing.style.width='1px';
+        if(!parseFloat(drawing.style.height))drawing.style.height='1px';
+        drawing.style.overflow='visible';
+      }
       formatPictures(root,doc);
       let name='';
       const nodes=new Map([...root.querySelectorAll('.pptx-shape .content[_id]')].map(n=>[n.getAttribute('_id'),n]));
@@ -253,7 +312,7 @@ const pptxPages=(()=>{
       fallbackFonts(root);
       const src=pageHtml(root,width,height,css);
       if((bytes+=src.length)>120*1024*1024)throw Error('预览数据过大，请分批导入。');
-      pages.push({name:name||'第 '+info.number+' 页',kind:'html',src,ratio:width/height});
+      pages.push({name:name||'第 '+info.number+' 页',kind:'html',src,fonts,ratio:width/height});
     }
     return pages;
   };
