@@ -16,7 +16,7 @@ $argsList = @(
     '/out:dist\AI-Presentation-Player.exe','/win32icon:windows\cloud.ico',
     '/win32manifest:windows\app.manifest','/reference:System.Windows.Forms.dll',
     '/resource:tests\smoke.js,smoke.js',
-    '/reference:System.Drawing.dll','/resource:dist\Player.html,Player.html',
+    '/reference:System.Drawing.dll','/reference:Microsoft.CSharp.dll','/reference:System.IO.Compression.dll','/resource:dist\Player.html,Player.html',
     "/resource:$loader,WebView2Loader.dll"
 )
 foreach ($part in @('Core','WinForms')) {
@@ -24,7 +24,7 @@ foreach ($part in @('Core','WinForms')) {
     $argsList += "/reference:$lib\$dll"
     $argsList += "/resource:$lib\$dll,$dll"
 }
-& $csc @argsList windows\App.cs
+& $csc @argsList windows\App.cs windows\OfficePreview.cs
 if ($LASTEXITCODE) {throw 'C# compilation failed'}
 Copy-Item "$pkg\LICENSE.txt" "dist\WebView2-LICENSE.txt"
 Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
