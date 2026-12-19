@@ -202,3 +202,5 @@ dialog:has(.editor) .actions{border-top:1px solid #edf1ef;padding-top:.92rem;mar
 .sp-slide{position:relative;grid-template:100% / 100%}
 .sp-slide .mini-frame{position:static;background:#000;width:100%;height:100%}
 .showing.rehearse #curtain{inset:54px 35vw 68px 0}
+#stage:has(.ink-sheet.drawing) .slide-layer{pointer-events:none!important}
+.ink-sheet.drawing{pointer-events:all;background:rgba(0,0,0,.001)}

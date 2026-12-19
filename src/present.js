@@ -106,13 +106,16 @@ function drawOverlay() {
     const r=svg.getBoundingClientRect();
     return Math.round(1600*(e.clientX-r.left)/r.width)+' '+Math.round(900*(e.clientY-r.top)/r.height);
   };
-  svg.onpointerdown=e=>{
-    if (e.button!==0 || line) return;
-    svg.setPointerCapture(e.pointerId);pointer=e.pointerId;
+  const begin=e=>{
+    if(line)return;
+    pointer=e.pointerId;
+    try{svg.setPointerCapture(pointer)}catch{}
     const d='M'+coords(e)+'l.1 .1';
     line=add(d);strokes.push(d);drawings.set(page,strokes);
   };
+  svg.onpointerdown=e=>{if(e.button===0)begin(e)};
   svg.onpointermove=e=>{
+    if(!line&&(e.buttons&1))begin(e);
     if(!line || e.pointerId!==pointer)return;
     strokes[strokes.length-1]+='L'+coords(e);
     line.setAttribute('d',strokes[strokes.length-1]);

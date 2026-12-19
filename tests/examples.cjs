@@ -130,6 +130,8 @@ const {pathToFileURL}=require('node:url');
     await page.waitForFunction(()=>at===1);
     await page.keyboard.press('Control+p');
     await page.waitForSelector('.ink-sheet.drawing');
+    await page.waitForFunction(()=>document.elementFromPoint(435,300)?.closest('.ink-sheet.drawing')!=null);
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
     await page.mouse.move(435,300);await page.mouse.down();
     await page.mouse.move(710,433,{steps:10});await page.mouse.up();
     assert.equal(await page.locator('.ink-sheet path').count(),1);
