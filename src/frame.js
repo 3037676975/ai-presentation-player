@@ -120,6 +120,11 @@ function htmlFrame(p,preview=false) {
     if (html.includes('const clean=true'))
       html=html.replace(/window\.citrusSources=\[[^\]]*\](?=<\/script>)/,'window.citrusSources=[]');
   }
+  if (sample && html.includes('window.ShuPosters=')){
+    html=html.replace('Math.min(shell.clientWidth/w,shell.clientHeight/h)',
+      "((clean||state.contains('full')) && Math.abs(shell.clientWidth/shell.clientHeight-16/9)<.01 ? Math.max : Math.min)(shell.clientWidth/w,shell.clientHeight/h)")
+      .replace('见证中华文明<br>多元一体','见证<span style="white-space:nowrap">中华文明</span>多元一体');
+  }
   const style=String(/* EXAMPLE_STYLES */);
   let extraStyle='';
   if (sample && !html.includes(style)) {

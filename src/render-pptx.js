@@ -64,6 +64,18 @@ const pptxPages=(()=>{
   }
   function formatRuns(root,shape,layout,master,theme){
     const metadata=runInfo(shape,layout,master,theme);
+    if(!metadata.length)return;
+    const props=first(shape,'bodyPr'),inheritedPr=first(inherited(layout,shape),'bodyPr');
+    const inset=(side,def)=>Number(attr(props,side)||attr(inheritedPr,side)||def)/9525;
+    root.style.padding=[inset('tIns',45720),inset('rIns',91440),inset('bIns',45720),inset('lIns',91440)].map(n=>n+'px').join(' ');
+    for(const para of root.querySelectorAll('.slide-prgrph')){
+      para.style.width='100%';
+      if(para.childElementCount===1 && para.firstElementChild.localName==='div'){
+        para.firstElementChild.style.width='100%';
+        if(attr(props,'wrap')==='none')
+          for(const span of para.querySelectorAll('span.text-block'))span.style.whiteSpace='pre';
+      }
+    }
     const spans=root.querySelectorAll('span.text-block');
     spans.forEach((span,i)=>{
       const info=metadata[i];
@@ -99,6 +111,30 @@ const pptxPages=(()=>{
       const layer=document.createElement('div');
       layer.style.cssText='position:absolute;inset:0;transform-origin:'+(rotated?'0 0':+attr(off,'x')/9525+'px '+ +attr(off,'y')/9525+'px')+';transform:scale('+sx+','+sy+')';
       layer.append(...box.childNodes);box.append(layer);
+    }
+  }
+  // JPEG/PNG in a picture frame can be cropped or translucent. Coordinates
+  // are relative to the uncropped image, in 100,000ths of its two dimensions.
+  function formatPictures(root,doc){
+    const pics=all(doc,'pic');
+    for(const pic of pics){
+      const key=idOf(pic);
+      if(!/^\d+$/.test(key))continue;
+      const image=root.querySelector('[data-shape-id="'+key+'"] > .content > img');
+      if(!image)continue;
+      const box=image.parentElement;
+      const crop=first(pic,'srcRect'),xf=first(pic,'xfrm');
+      const edge=k=>Number(attr(crop,k))/1e5;
+      const l=edge('l'),t=edge('t'),w=1-l-edge('r'),h=1-t-edge('b');
+      if(crop&&w>0&&h>0){
+        box.style.overflow='hidden';
+        Object.assign(image.style,{position:'absolute',left:(-100*l/w)+'%',top:(-100*t/h)+'%',width:(100/w)+'%',height:(100/h)+'%'});
+      }
+      if(attr(first(pic,'prstGeom'),'prst')==='ellipse'){box.style.borderRadius='50%';box.style.overflow='hidden'}
+      if(attr(xf,'flipH')==='1')box.style.transform+=' scaleX(-1)';
+      if(attr(xf,'flipV')==='1')box.style.transform+=' scaleY(-1)';
+      const alpha=attr(first(pic,'alphaModFix'),'amt');
+      if(alpha!=='')box.style.opacity=String(Math.min(1,Math.max(0,Number(alpha)/1e5)));
     }
   }
   function cleanSlide(markup){
@@ -166,6 +202,7 @@ const pptxPages=(()=>{
       }
       const root=cleanSlide(slide.html);
       scaleGroups(root,doc);
+      formatPictures(root,doc);
       let name='';
       const nodes=new Map([...root.querySelectorAll('.pptx-shape .content[_id]')].map(n=>[n.getAttribute('_id'),n]));
       for(const shape of all(doc,'sp')){

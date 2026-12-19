@@ -2,19 +2,21 @@
 
 面向讲解与现场放映的轻量桌面程序。双击打开，导入自包含 HTML、图片或 PPTX，直接从当前页放映。从「我的文件」继续上次的放映，或直接打开原版三星堆与橘乡智变 HTML 案例。
 
-[下载 Windows x64 播放器](https://github.com/3037676975/ai-presentation-player/releases/latest/download/AI-Presentation-Player.exe) · [HTML 演示格式 1.0.0](docs/html-format.md) · [查看构建记录](https://github.com/3037676975/ai-presentation-player/actions)
+[下载轻量版 EXE](https://github.com/3037676975/ai-presentation-player/releases/latest/download/AI-Presentation-Player-Lite.exe) · [下载含案例的完整版 EXE](https://github.com/3037676975/ai-presentation-player/releases/latest/download/AI-Presentation-Player.exe) · [HTML 演示格式 1.0.0](docs/html-format.md) · [查看构建记录](https://github.com/3037676975/ai-presentation-player/actions)
 
 ![我的文件、最近播放和两个原版案例](docs/recent.png)
 
 ## 启动
 
-下载 `AI-Presentation-Player.exe`，在 Windows 10 / 11 **64 位 x64** 上双击运行。程序使用 .NET Framework 4.8 和 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。缺少运行时的电脑需先安装。没有代码签名，请从本仓库下载并核对同一版本的 SHA256SUMS.txt。
+**轻量版** `AI-Presentation-Player-Lite.exe` 打开即显示文件导入区，不内置案例资源。**完整版** `AI-Presentation-Player.exe` 包含两套交互案例。两版使用同一套独立渲染器，各自保留最近播放记录，均无需安装 PowerPoint、WPS 或 LibreOffice。
+
+在 Windows 10 / 11 **64 位 x64** 上双击运行。程序使用 .NET Framework 4.8 和 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。缺少运行时的电脑需先安装。没有代码签名，请从本仓库下载并核对同一版本的 SHA256SUMS.txt。
 
 不安装运行时也可下载 `Player.html`，用新版 Edge 或 Chrome 打开。两个版本都随附示例与界面资源，播放器无需登录或在线服务。
 
 ## 我的文件
 
-首次打开新版播放器时，Logo 短暂淡入后会自动进入「三星堆·古蜀文明」第一页预览。按任意键或点击可跳过动画，开启系统减少动态效果时直接进入预览。之后启动默认进入「我的文件」，可查看「最近播放」和「演示案例」。在预览页点击左下角「我的文件」返回，点「返回预览」可继续查看当前演示。
+首次打开完整版时，Logo 短暂淡入后会自动进入「三星堆·古蜀文明」第一页预览。按任意键或点击可跳过动画，开启系统减少动态效果时直接进入预览。之后启动默认进入「我的文件」，可查看「最近播放」和「演示案例」。在预览页点击左下角「我的文件」返回，点「返回预览」可继续查看当前演示。
 
 - **最近播放** 只记录开始放映的演示。点击记录会打开上次放映的页面，按 Shift + F5 继续。最多保留 20 条，重复播放同一份文件会更新位置。导入的文件按文件名和内容区分。
 - **本机副本** 在播放器本地保存。移动原文件后仍可继续查看。原文件有更新时请重新导入。移除或清空记录会删除相应的缓存副本，不会删除原文件和内置案例。重要修改请另存为 HTML。
@@ -22,7 +24,7 @@
 
 ## 两个互动案例
 
-在「我的文件」点击案例卡片即可进入预览。两份演示均已内置在 EXE 和网页版中。预览和放映直接渲染 HTML 复刻层，保留可交互的文字和图像。独立案例文件保留「原稿」对照功能。侧栏会给页名预留一行空间，超长页名悬停可查看全文。
+在「我的文件」点击案例卡片即可进入预览。两份演示均已内置在完整版 EXE 和网页版中。预览和放映直接渲染 HTML 复刻层，保留可交互的文字和图像。独立案例文件保留「原稿」对照功能。侧栏会给页名预留一行空间，超长页名悬停可查看全文。
 
 在 [发布页](https://github.com/3037676975/ai-presentation-player/releases/latest) 下载 Sanxingdui.html（三星堆 · 古蜀文明，3 页）或 Citrus.html（橘乡智变，4 页）。将文件拖入播放器即可翻页和点击互动。运行 `python examples/build.py` 可从仓库模板与资源生成两个独立 HTML 文件，输出到 `examples/output/`。
 
@@ -60,24 +62,25 @@
 ## 格式范围
 
 - 普通 HTML 文件作为一张交互页面嵌入，支持内联 CSS、JavaScript 和数据 URI。依赖相对目录、外链资源、网络请求或本地存储的网页可能不完整。请使用可信文件。播放器导出的 HTML 可以重新导入继续编排。
-- 图片支持 PNG、JPEG、WebP 与 GIF。原样展示建议使用从 PowerPoint 批量导出的 PNG，按文件名排序后导入。
-- PPTX 是本地静态预览，按演示顺序解析文字、内嵌位图和基础形状。母版、组合、图表、字体、复杂排版、动画与音视频可能被简化或省略。当前不写回源 PPTX，不含在线 AI 服务。
+- 图片支持 PNG、JPEG、WebP 与 GIF。
+- PPTX 使用内嵌 [PPTXjs](https://github.com/meshesha/PPTXjs) 按原稿页序离线生成 HTML 与 SVG。支持母版与版式背景、中文字体与字重、组合缩放、内嵌图片裁切和透明度。可将结果另存为自包含 HTML。部分不兼容页面会自动使用简化预览并提示。**从旧版升级后，请重新导入原始 PPTX**，旧记录保存的图片不会自行更新。
+- PPTX 为静态放映，不写回原稿，不执行宏。缺少原字体时会使用替代字体，图表、特殊形状和复杂文本排版可能有差异。暂不还原 PPTX 原生动画和音视频。自包含 HTML 演示继续支持交互。
 - 一次导入最多 150 个文件，合计 100 MB，单个演示最多 200 页。PPTX 另有限制，详见 `src/pptx.js`。
 - Windows 首次运行会在 `%LOCALAPPDATA%\AIPresentationLab\Player` 下缓存内置程序资源和 WebView2 配置。导入的内容由本机处理，分享会生成文件，不会自动上传。
 
 ## 从源码构建
 
-Windows x64 环境需 Python 3、NuGet CLI、.NET Framework 4.8 和 WebView2。先将 Python 及 NuGet CLI 加入 PATH，随后在 PowerShell 中执行
+Windows x64 环境需 Python 3、Node.js 20+、npm、NuGet CLI、.NET Framework 4.8 和 WebView2。先将 Python 及 NuGet CLI 加入 PATH，随后在 PowerShell 中执行
 
 ```powershell
 .\windows\build.ps1
 .\tests\windows.ps1
 ```
 
-程序位于 `dist`。构建脚本获取指定版本的 Microsoft WebView2 SDK，内嵌托管程序集与 x64 Loader，并随构建输出提供 SDK 许可文本。
+两款程序位于 `dist`。构建时使用锁定版本的 npm 依赖，仅读取并打包 PPTX 渲染模块，运行时不依赖 Node.js。构建脚本获取指定版本的 Microsoft WebView2 SDK，内嵌托管程序集与 x64 Loader，并随构建输出提供 SDK 许可文本。
 
-仅构建离线页面可在任意安装了 Python 3 的系统执行 `python build.py`。界面、交互和 PPTX 解析代码在 `src`，Windows 宿主在 `windows`。仓库的 Windows Server 2022 工作流会执行编译和原生启动测试，检查内置页面、交互、放映模式、导入、导出和 PPTX 页序。尚未在 Windows 10、11 桌面系统分别进行人工验收。
+仅构建离线页面时，安装 Python 3 和 Node.js，执行 `npm ci --ignore-scripts` 和 `python build.py`。界面、交互和 PPTX 解析代码在 `src`，Windows 宿主在 `windows`。仓库的 Windows Server 2022 工作流会执行编译和原生启动测试，检查内置页面、交互、放映模式、导入、导出和 PPTX 页序、母版透明度、字体、图片裁切与组合缩放。尚未在 Windows 10、11 桌面系统分别进行人工验收。
 
 ## 素材与许可
 
-示例画面与标识取自本项目的设计稿。代码及素材未另行授予开源许可。Microsoft Edge WebView2 SDK 遵循其随附许可。
+示例画面与标识取自本项目的设计稿。代码及素材未另行授予开源许可。依赖的 @meshesha/pptxjs 2.0.0 与 fflate 0.8.4 使用 MIT 许可，相关版权和许可文本已随代码嵌入两个程序及 HTML 文件。Microsoft Edge WebView2 SDK 遵循其随附许可。

@@ -120,7 +120,7 @@ function primeAdjacent() {
 function layout() {
   if(!deck || $('shell').hidden || !current()) return;
   const box = $('viewport'), stage = $('stage');
-  const ratio = current().ratio || 16/9;
+  const ratio = current().kind==='html' && current().src.includes('window.ShuPosters=') ? 16/9 : current().ratio || 16/9;
   const width = box.clientWidth, height = box.clientHeight;
   const factor = Math.min(width, height*ratio);
   stage.style.width = factor + 'px';

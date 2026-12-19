@@ -281,6 +281,9 @@ const {pathToFileURL}=require('node:url');
           if(r.left<p.left-1 || r.right>p.right+1 || r.bottom>p.bottom+1 ||
             node.scrollWidth>node.clientWidth+1) issues.push(sel+' overflow');
         }};
+        const page=bounds(s);
+        if(page.left>1 || page.top>1 || page.right<innerWidth-1 || page.bottom<innerHeight-1 ||
+            Math.abs(innerWidth/innerHeight-16/9)>.005) issues.push('full-screen coverage');
         if(s.classList.contains('cover')){
           if(centerDiff('.cover-title','.motto')>1 || rect('.cover-title').bottom>rect('.motto').top)
             issues.push('cover alignment');

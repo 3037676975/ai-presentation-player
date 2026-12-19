@@ -14,12 +14,20 @@ const fixture=require('./fixture.cjs');
     const player=pathToFileURL('.cache/Lite.html').href;
     await page.goto(player);
     assert.equal(await page.locator('#examples:visible').count(),0);
-    await page.locator('#picker').setInputFiles({name:'layout.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:fixture});
+    fs.mkdirSync('test-out',{recursive:true});
+    await page.screenshot({path:'test-out/Lite.png'});
+    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.click('.lite-drop')]);
+    await picker.setFiles({name:'layout.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:fixture});
     await page.waitForFunction(()=>deck && deck.pages.length===2 && !busy);
     assert.deepEqual(await page.evaluate(()=>deck.pages.map(p=>[p.name,p.kind])),[['中文标题2','html'],['中文标题1','html']]);
     fs.mkdirSync('test-out',{recursive:true});
     const live=page.frameLocator('#stage .slide-layer:not([inert]) iframe');
     const check=async()=>{
+      const picture=await live.locator('[data-shape-id="4"] img').evaluate(async img=>{
+        await img.decode();
+        return [img.style.width,img.style.left,img.parentElement.style.opacity];
+      });
+      assert.deepEqual(picture,['125%','-12.5%','0.8']);
       await live.locator('.text-block').waitFor();
       const state=await live.locator('.text-block').evaluate(n=>{
         const s=getComputedStyle(n),r=n.closest('.content').getBoundingClientRect();

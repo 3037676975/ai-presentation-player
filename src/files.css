@@ -49,3 +49,8 @@
 .welcome .brand img{width:2.8em}
 @keyframes brand-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .showing .welcome{display:none}
+.lite-drop{width:100%;margin:1rem 0 1.8rem;min-height:clamp(10rem,32vh,19rem);background:linear-gradient(117deg,#e1edff,#d9f4fa 55%,#c5f8ee);border:1px solid #c8e6e4;border-radius:1.3rem;gap:1.6rem;text-align:left}
+.lite-drop .paper{width:clamp(4rem,10vw,7.4rem);height:auto}
+.lite-drop strong{display:block;color:#18343c;font-size:clamp(1rem,1.85vw,1.45rem);font-weight:650}
+.lite-drop small{display:block;font-size:.94rem;font-weight:400;line-height:1.6;margin-top:.55rem;color:#415d67}
+.lite-drop:hover,.lite-drop:focus-visible{border-color:#36b9a7;box-shadow:0 .4rem 1.6rem #24615512}

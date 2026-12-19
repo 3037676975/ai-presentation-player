@@ -26,11 +26,21 @@ def embed(text):
         return assets[name]
     return re.sub(r"@@([A-Za-z0-9.-]+)@@", expand, text)
 
+def align_shu(html):
+    # Preserve all text; let the 16:9 crop use only the decorative overscan.
+    return html.replace('Math.min(shell.clientWidth/w,shell.clientHeight/h)',
+        "((clean||state.contains('full')) && Math.abs(shell.clientWidth/shell.clientHeight-16/9)<.01 ? Math.max : Math.min)(shell.clientWidth/w,shell.clientHeight/h)").replace(
+        '见证中华文明<br>多元一体', '见证<span style="white-space:nowrap">中华文明</span>多元一体')
+
 for stem in ('Sanxingdui', 'Citrus'):
     template = here / (stem + '.html.in')
     prefix, payload = template.read_text(encoding='utf8').split(marker, 1)
     raw, tail = payload.split('</script>', 1)
     deck = json.loads(raw)
+    if stem == 'Sanxingdui':
+        prefix = align_shu(prefix)
+        for page in deck['pages']:
+            page.update(ratio=16/9, src=align_shu(page['src']))
     deck.update(format='open-html-presentation', formatVersion='1.0.0')
     for page in deck['pages']:
         # The single-file web viewer keeps the optional original/rebuilt comparison.

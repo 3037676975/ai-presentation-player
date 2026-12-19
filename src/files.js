@@ -195,7 +195,14 @@ function showFiles() {
 }
 function initFiles(){
   if(!library){$('myFiles').hidden=true;return}
-  if(liteEdition) $('examples').closest('.file-section').hidden=true;
+  if(liteEdition){
+    $('examples').closest('.file-section').hidden=true;
+    const drop=button('',()=>pick(),'lite-drop');
+    const copy=el('span');
+    copy.append(el('strong','','点击选择文件，或拖到这里'),el('small','','支持 PPTX、HTML 和图片'));
+    drop.append(document.querySelector('#import .paper').cloneNode(true),copy);
+    document.querySelector('.shelf-title').after(drop);
+  }
   $('myFiles').onclick=showFiles;
   $('filesImport').onclick=()=>pick();
   $('backToDeck').onclick=()=>{

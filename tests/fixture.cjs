@@ -26,7 +26,10 @@ for(const n of [1,2]){
   const text='<p:sp><p:nvSpPr><p:cNvPr id="3" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>'+
     '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4572000" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'+
     '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr sz="3000" b="1"><a:solidFill><a:srgbClr val="711F1F"/></a:solidFill><a:latin typeface="Arial"/><a:ea typeface="Microsoft YaHei"/></a:rPr><a:t>中文标题'+n+'</a:t></a:r></a:p></p:txBody></p:sp>';
-  part('ppt/slides/slide'+n+'.xml','<p:sld '+ns+'><p:cSld><p:spTree>'+nv+g+text+'</p:grpSp></p:spTree></p:cSld></p:sld>');
-  links('ppt/slides/_rels/slide'+n+'.xml.rels',[['slideLayout','../slideLayouts/slideLayout1.xml']]);
+  const pic='<p:pic><p:nvPicPr><p:cNvPr id="4" name="picture"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>'+
+    '<p:blipFill><a:blip r:embed="rId2"><a:alphaModFix amt="80000"/></a:blip><a:srcRect l="10000" r="10000"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'+
+    '<p:spPr><a:xfrm><a:off x="9144000" y="4572000"/><a:ext cx="1219200" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
+  part('ppt/slides/slide'+n+'.xml','<p:sld '+ns+'><p:cSld><p:spTree>'+nv+g+text+'</p:grpSp>'+pic+'</p:spTree></p:cSld></p:sld>');
+  links('ppt/slides/_rels/slide'+n+'.xml.rels',[['slideLayout','../slideLayouts/slideLayout1.xml'],['image','../media/cloud.png']]);
 }
 module.exports=Buffer.from(zipSync(files));
