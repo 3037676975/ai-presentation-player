@@ -181,3 +181,24 @@ dialog:has(.editor) .actions{border-top:1px solid #edf1ef;padding-top:.92rem;mar
 #jump{position:fixed;bottom:4vh;right:3vw;z-index:14;background:#101915dc;color:white;font-size:1rem;padding:.5rem .96rem;border-radius:.6rem;pointer-events:none}
 .ink-sheet{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;fill:none;stroke:#ef3333;stroke-linecap:round;stroke-linejoin:round;stroke-width:4}
 .ink-sheet.drawing{cursor:crosshair;touch-action:none;pointer-events:auto}
+.slide-layer.hold[inert]{visibility:visible;z-index:2}
+.slide-layer.pending{opacity:0;pointer-events:none}
+.tool-shield,#magnifier{position:fixed;inset:0;z-index:42}
+#magnifier{cursor:zoom-out;z-index:9}
+.show-tools{position:absolute;width:224px;padding:6px;border:1px solid #dae4e2;border-radius:13px;background:white;box-shadow:0 8px 32px #041e2833;max-height:96vh;overflow:auto}
+.show-tools button{width:100%;display:flex;justify-content:space-between;padding:0 12px;height:36px;font-size:14px;border-radius:7px;color:#10201f;background:white;box-shadow:none}
+.show-tools button:hover{background:#e2f7f2}.show-tools button:disabled{color:#abb5b4}
+.show-tools small{color:#728783}.show-tools hr{border:0;border-top:1px solid #e6ecec;margin:4px 8px}
+#speaker{position:fixed;inset:0;z-index:4;background:#122125;color:#f5fffd;display:grid;grid-template:54px minmax(0,1fr) 68px / 65% 35%;font-size:16px}
+#speaker.remote{z-index:20}.sp-top,.sp-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 2vw;gap:6px}
+.sp-side{grid-area:2/2;padding:0 16px;display:grid;grid-template-rows:auto minmax(0,42%) auto 1fr;gap:10px;min-height:0}
+.sp-slide{display:grid;place-items:center;background:black;min-height:0;min-width:0;overflow:hidden}
+.sp-slide>*{width:100%;height:100%;border:none;object-fit:contain;min-height:0}
+.sp-notes{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;user-select:text}
+.sp-bar{grid-row:3;justify-content:center;flex-wrap:wrap}
+.sp-bar button{font-size:clamp(11px,1.2vw,16px);padding:0 1vw;height:32px;background:#284247;color:white;border-radius:8px}
+.sp-bar button:nth-child(2){background:#008671}
+.showing.rehearse #viewport{top:54px;width:65vw;height:calc(100vh - 122px)}
+.sp-slide{position:relative;grid-template:100% / 100%}
+.sp-slide .mini-frame{position:static;background:#000;width:100%;height:100%}
+.showing.rehearse #curtain{inset:54px 35vw 68px 0}

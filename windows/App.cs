@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("AI 演示实验室")]
 [assembly: AssemblyProduct("AI Presentation Player")]
-[assembly: AssemblyVersion("0.4.3.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 internal static class Program
 {
@@ -116,6 +116,87 @@ internal sealed class PlayerWindow : Form
         Shown += Initialize;
     }
 
+    Form speaker;
+    WebView2 consoleView;
+    string speakerScreen, audienceScreen;
+    void EndSpeaker()
+    {
+        if (speaker != null) speaker.Close();
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x007E && speaker != null) {
+            speaker.Hide();
+            BeginInvoke(new Action(EndSpeaker));
+        }
+        base.WndProc(ref m);
+    }
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        EndSpeaker();
+        base.OnFormClosing(e);
+    }
+    async void OpenSpeaker(CoreWebView2Environment env, Uri allowed, string folder)
+    {
+        if (speaker != null) return;
+        Screen external = Array.Find(Screen.AllScreens, s => !s.Primary);
+        if (external == null) {
+            view.CoreWebView2.PostWebMessageAsString("single"); return;
+        }
+        var window = new Form { Text = "演示者视图", StartPosition = FormStartPosition.Manual,
+            FormBorderStyle = FormBorderStyle.None, BackColor = Color.Black, Bounds = Screen.PrimaryScreen.Bounds };
+        var web = new WebView2 { Dock = DockStyle.Fill };
+        speaker = window; consoleView = web;
+        window.Controls.Add(web);
+        speakerScreen = Screen.PrimaryScreen.DeviceName;
+        audienceScreen = external.DeviceName;
+        window.FormClosed += (sender,args) => {
+            if (speaker != window) return;
+            speaker = null; consoleView = null;
+            if (!view.IsDisposed) view.CoreWebView2.PostWebMessageAsString("closed");
+        };
+        try {
+            // Create the control without displaying any notes until both displays are verified.
+            window.Opacity=0;window.ShowInTaskbar=false;window.Show();
+            web.CreateControl();
+            await web.EnsureCoreWebView2Async(env);
+            if (speaker != window) return;
+            var peer = web.CoreWebView2;
+            peer.Settings.AreDefaultContextMenusEnabled = false;
+            peer.Settings.AreDevToolsEnabled = false;
+            peer.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            peer.SetVirtualHostNameToFolderMapping(allowed.Host, folder, CoreWebView2HostResourceAccessKind.Deny);
+            peer.NewWindowRequested += (s,e) => {e.Handled=true;};
+            peer.PermissionRequested += (s,e) => {e.State=CoreWebView2PermissionState.Deny;};
+            peer.NavigationStarting += (s,e) => { if (e.Uri != allowed.AbsoluteUri) e.Cancel=true; };
+            peer.DownloadStarting += (s,e) => {e.Cancel=true;};
+            peer.WebMessageReceived += (s,e) => {
+                if (speaker != window || e.Source != allowed.AbsoluteUri) return;
+                string key = e.TryGetWebMessageAsString();
+                if (key == "ready") {
+                    if (!presenting || !PositionSpeaker()) { EndSpeaker(); return; }
+                }
+                if (key=="ready" || key=="forward" || key=="back" || key=="exit" || key=="black" ||
+                    key=="timer" || key=="swap" || key=="close")
+                    view.CoreWebView2.PostWebMessageAsString(key);
+            };
+            await peer.AddScriptToExecuteOnDocumentCreatedAsync("if(self===top)window.speakerHost=true;");
+            if (speaker == window) peer.Navigate(allowed.AbsoluteUri);
+        } catch { if (speaker == window) EndSpeaker(); }
+    }
+    bool PositionSpeaker()
+    {
+        Screen a=Array.Find(Screen.AllScreens,s=>s.DeviceName==audienceScreen);
+        Screen b=Array.Find(Screen.AllScreens,s=>s.DeviceName==speakerScreen);
+        if (a==null || b==null || a.Bounds.IntersectsWith(b.Bounds)) return false;
+        speaker.Hide();
+        Bounds=a.Bounds;
+        speaker.Bounds=b.Bounds;
+        speaker.Opacity=1; speaker.Show();
+        consoleView.Focus();
+        return true;
+    }
+
     void ToggleFullscreen(bool full)
     {
         if (presenting == full) return;
@@ -128,6 +209,7 @@ internal sealed class PlayerWindow : Form
             FormBorderStyle = FormBorderStyle.None;
             Bounds = screen;
         } else {
+            EndSpeaker();
             FormBorderStyle = FormBorderStyle.Sizable;
             Bounds = previousBounds;
             WindowState = previousState;
@@ -149,7 +231,7 @@ internal sealed class PlayerWindow : Form
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
-            core.Settings.IsWebMessageEnabled = false;
+            core.Settings.IsWebMessageEnabled = true;
             core.NewWindowRequested += (s,e) => { e.Handled = true; };
             core.PermissionRequested += (s,e) => { e.State = CoreWebView2PermissionState.Deny; };
             core.ContainsFullScreenElementChanged += (s,e) => ToggleFullscreen(core.ContainsFullScreenElement);
@@ -158,6 +240,21 @@ internal sealed class PlayerWindow : Form
             core.SetVirtualHostNameToFolderMapping(host, Path.GetDirectoryName(page),
                 CoreWebView2HostResourceAccessKind.Deny);
             Uri allowed = new Uri("https://" + host + "/Player.html");
+            core.WebMessageReceived += (s,e) => {
+                if (e.Source != allowed.AbsoluteUri) return;
+                string json=e.WebMessageAsJson;
+                if (json.StartsWith("{",StringComparison.Ordinal)) {
+                    if (presenting && consoleView!=null && consoleView.CoreWebView2!=null)
+                        consoleView.CoreWebView2.PostWebMessageAsJson(json);
+                    return;
+                }
+                if (json=="\"open\"") OpenSpeaker(env,allowed,Path.GetDirectoryName(page));
+                if (json=="\"close\"") EndSpeaker();
+                if (json=="\"swap\"" && speaker!=null && presenting) {
+                    string temp=speakerScreen; speakerScreen=audienceScreen; audienceScreen=temp;
+                    if(!PositionSpeaker()) EndSpeaker();
+                }
+            };
             core.NavigationStarting += (s,e) => { if (new Uri(e.Uri) != allowed) e.Cancel = true; };
             core.DownloadStarting += (s,e) => {
                 if (!e.DownloadOperation.Uri.StartsWith("blob:", StringComparison.OrdinalIgnoreCase)) {

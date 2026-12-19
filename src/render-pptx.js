@@ -312,8 +312,11 @@ const pptxPages=(()=>{
       formatTables(root,doc,theme);
       fallbackFonts(root);
       const src=pageHtml(root,width,height,css);
+      const notesPath=related(pkg,info.file,'notesSlide');
+      const notes=all(part(notesPath),'sp').filter(n=>attr(getPh(n),'type')==='body')
+        .flatMap(n=>all(n,'p').map(line=>all(line,'t').map(t=>t.textContent).join(''))).join('\n').trim();
       if((bytes+=src.length)>120*1024*1024)throw Error('预览数据过大，请分批导入。');
-      pages.push({name:name||'第 '+info.number+' 页',kind:'html',src,fonts,ratio:width/height});
+      pages.push({name:name||'第 '+info.number+' 页',kind:'html',src,fonts,notes,ratio:width/height});
     }
     if(emit&&pages.length)await emit(pages.at(-1),slides.length);
     return pages;

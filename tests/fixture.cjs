@@ -35,6 +35,7 @@ for(const n of [1,2]){
     '<p:blipFill><a:blip r:embed="rId2"><a:alphaModFix amt="80000"/></a:blip><a:srcRect l="10000" r="10000"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'+
     '<p:spPr><a:xfrm><a:off x="9144000" y="4572000"/><a:ext cx="1219200" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
   part('ppt/slides/slide'+n+'.xml','<p:sld '+ns+'><p:cSld><p:spTree>'+nv+g+text+'</p:grpSp>'+pic+table+'</p:spTree></p:cSld></p:sld>');
-  links('ppt/slides/_rels/slide'+n+'.xml.rels',[['slideLayout','../slideLayouts/slideLayout1.xml'],['image','../media/cloud.png']]);
+  part('ppt/notesSlides/notesSlide'+n+'.xml','<p:notes '+ns+'><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>演讲备注'+n+'</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>');
+  links('ppt/slides/_rels/slide'+n+'.xml.rels',[['slideLayout','../slideLayouts/slideLayout1.xml'],['image','../media/cloud.png'],['notesSlide','../notesSlides/notesSlide'+n+'.xml']]);
 }
 module.exports=Buffer.from(zipSync(files));

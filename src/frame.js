@@ -1,13 +1,31 @@
 'use strict';
 // This function runs in an opaque-origin iframe. It must be self-contained.
 function slideRuntime(preview,handlesNavigation,wheelDelta,fonts) {
-  for(const f of fonts||[]){
-    try{
-      const raw=atob(f.data),bytes=new Uint8Array(raw.length);
-      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-      const face=new FontFace(f.family,bytes,{weight:f.weight,style:f.style});
-      document.fonts.add(face);
-    }catch{}
+  if(fonts){
+    // Only accept the embedding document's response. The buffer is cloned
+    // into this opaque origin, never fetched over the network.
+    const receive=e=>{
+      if(e.source!==parent||!Array.isArray(e.data?.playerFaces))return;
+      window.removeEventListener('message',receive);
+      for(const f of e.data.playerFaces){
+        try{document.fonts.add(new FontFace(f.family,f.bytes,{weight:f.weight,style:f.style}))}catch{}
+      }
+      document.fonts.ready.then(()=>parent.postMessage({facesReady:true},'*'));
+    };
+    window.addEventListener('message',receive);
+    parent.postMessage({needFaces:true},'*');
+  }
+  if(!preview){
+    window.addEventListener('contextmenu',e=>{
+      if(!presenting||!active)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      parent.postMessage({showMenu:true,x:e.clientX/innerWidth,y:e.clientY/innerHeight},'*');
+    },true);
+    window.addEventListener('keydown',e=>{
+      if(active&&e.altKey&&e.key==='F5'){
+        e.preventDefault();parent.postMessage({playerKey:'Alt+F5'},'*');
+      }
+    },true);
   }
   let presenting=false, active=false, hints=false, root, pending=false;
   const controls='button:not(:disabled),[role="button"],a[href],[onclick],[data-hotspot]';
@@ -109,6 +127,26 @@ function slideRuntime(preview,handlesNavigation,wheelDelta,fonts) {
     if (getComputedStyle(e.target).cursor!=='pointer') parent.postMessage({playerBlankClick:true},'*');
   });
 }
+const sharedFaces=new WeakMap();
+function fontBuffers(fonts){
+  if(sharedFaces.has(fonts))return sharedFaces.get(fonts);
+  const result=[];
+  for(const f of fonts){
+    try{
+      const raw=atob(f.data),bytes=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+      result.push({family:f.family,weight:f.weight,style:f.style,bytes});
+    }catch{}
+  }
+  sharedFaces.set(fonts,result);return result;
+}
+window.addEventListener('message',e=>{
+  if(!e.data?.needFaces&&!e.data?.facesReady)return;
+  const frame=[...document.querySelectorAll('iframe')].find(f=>f.contentWindow===e.source);
+  if(!frame?.faces)return;
+  if(e.data.needFaces)e.source.postMessage({playerFaces:fontBuffers(frame.faces)},'*');
+  else frame.fontDone();
+});
 function htmlFrame(p,preview=false) {
   const frame=el('iframe',preview?'mini-frame':'slide');
   frame.title=p.name+(preview?' 页面缩略图':'');
@@ -140,8 +178,12 @@ function htmlFrame(p,preview=false) {
       html=html.replace(/<style id='player-example-style'>[\s\S]*?<\/style>/,"<style id='player-example-style'>"+style+"</style>");
     else extraStyle='<style>'+style+'</style>';
   }
+  if(p.fonts?.length){
+    frame.faces=p.fonts;
+    frame.faceReady=new Promise(resolve=>{frame.fontDone=resolve;setTimeout(resolve,4000)});
+  }
   frame.srcdoc='<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+
-    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+','+wheelDelta.toString()+','+JSON.stringify(p.fonts||[]).replace(/</g,'\\u003c')+')<'+'/script>'+html;
+    extraStyle+'<script>('+slideRuntime.toString()+')('+preview+','+handlesNavigation+','+wheelDelta.toString()+','+Boolean(frame.faces)+')<'+'/script>'+html;
   return frame;
 }
 function sendState(layer) {

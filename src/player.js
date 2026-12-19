@@ -53,6 +53,7 @@ function thumbnail(p, i) {
   return b;
 }
 function refresh(target=0) {
+  previousPage=-1;painted=null;
   clearTimeout(warmTimer);
   releasePreviews($('thumbs'));
   slideCache.clear();
@@ -98,24 +99,53 @@ function createSlide(p) {
     content.alt=p.name; content.draggable=false;
   }
   layer.inert=true;
+  layer.ready=new Promise(done=>{
+    if(!['IFRAME','IMG'].includes(content.tagName))return done();
+    content.addEventListener('load',done,{once:true});
+    content.addEventListener('error',done,{once:true});
+    if(content.tagName==='IMG'&&content.complete)done();
+  }).then(()=>content.faceReady).then(()=>{layer.loaded=true});
   layer.append(content);
   slideCache.set(p,layer);
   return layer;
 }
-function primeAdjacent() {
-  // Retain adjacent slides with their DOM state, and release distant media.
-  for (const [p,layer] of slideCache) {
-    if (Math.abs(deck.pages.indexOf(p)-at)>1) {
-      layer.remove();slideCache.delete(p);
-    }
-  }
+let previousPage=-1,painted=null;
+function primeAdjacent(){
   clearTimeout(warmTimer);
-  warmTimer=setTimeout(()=>{
-    for (const i of [at+1,at-1]) {
-      const p=deck.pages[i];
-      if (p && !slideCache.has(p)) $('stage').append(createSlide(p));
+  // Keep the current frame and a bounded working set. Prefer recent jumps.
+  const budget=110*1024*1024;
+  const limit=current().fonts?7:3;
+  let used=0,kept=0;
+  for(const [page,layer] of [...slideCache].reverse()){
+    const bytes=page.src?.length||0;
+    if(layer!==painted&&page!==current()&&(kept>=limit||used+bytes>budget)){
+      layer.remove();slideCache.delete(page);
+    }else{used+=bytes;kept++}
+  }
+  const index=at;
+  const queue=[index+1,index-1];
+  function warm(){
+    if(index!==at||!queue.length)return;
+    const page=deck.pages[queue.shift()];
+    if(page&&!slideCache.has(page)&&used+(page.src?.length||0)<=budget){
+      if(slideCache.size>=limit){
+        const victim=[...slideCache].find(([p,l])=>p!==current()&&l!==painted&&Math.abs(deck.pages.indexOf(p)-at)>1);
+        if(!victim)return;
+        victim[1].remove();slideCache.delete(victim[0]);
+      }
+      used+=page.src?.length||0;
+      $('stage').append(createSlide(page));
     }
-  },90);
+    if(queue.length)warmTimer=setTimeout(warm,24);
+  }
+  warmTimer=setTimeout(warm,65);
+}
+function reveal(layer){
+  if(!layer.isConnected||layer.inert)return;
+  if(painted&&painted!==layer)painted.classList.remove('hold');
+  painted=layer;
+  layer.classList.remove('pending','hold');
+  layout();
 }
 function layout() {
   if(!deck || $('shell').hidden || !current()) return;
@@ -145,6 +175,8 @@ function go(i, force=false) {
   // rapid Esc or arrow presses may still be delivered to the old document.
   if (showing || $('stage').contains(document.activeElement))
     $('viewport').focus({preventScroll:true});
+  if(!force)previousPage=at;
+  resetZoom();dismissTools();
   at=i;savePosition();
   const pageNo = (at+1)+' / '+deck.pages.length;
   for (const id of ['pos','page']) $(id).textContent = pageNo;
@@ -153,8 +185,12 @@ function go(i, force=false) {
     b.setAttribute('aria-current',idx===at?'page':'false');
     if (idx===at) { const r=b.getBoundingClientRect(), box=$('thumbs').getBoundingClientRect(); if(r.top<box.top||r.bottom>box.bottom)b.scrollIntoView({block:'nearest'}); }
   }
-  layout();
   const slide = createSlide(current());
+  slideCache.delete(current());slideCache.set(current(),slide);
+  if(!painted)layout();
+  const waiting=painted&&painted!==slide&&!slide.loaded;
+  if(waiting)painted.classList.add('hold');
+  slide.classList.toggle('pending',!!waiting);
   for (const layer of $('stage').children) {
     if (layer===slide || layer.inert) continue;
     layer.inert=true;
@@ -164,7 +200,11 @@ function go(i, force=false) {
   slide.inert=false;
   if (!slide.isConnected) $('stage').append(slide);
   sendState(slide);
-  if (!force) slide.classList.add('transition');
+  if(waiting){
+    slide.ready.then(()=>requestAnimationFrame(()=>reveal(slide)));
+    setTimeout(()=>reveal(slide),4000);
+  }else reveal(slide);
+  updateSpeaker();
   if (current().kind==='cover' && !slide.querySelector('.hotspot')) {
     for (const [kind,region,label] of [['bird','mask','查看青铜面具'],['land','museum','探索古蜀文明']]) {
       const idx=deck.pages.findIndex(item=>item.kind===kind);
@@ -189,7 +229,7 @@ async function play(automatic=false) {
   wasFull = !!document.fullscreenElement;
   closeMenu();
   clearTimeout(toastTimer);$('toast').classList.remove('visible');
-  showing=true;showHints=false;document.body.classList.add('showing');
+  startedAt=Date.now();showing=true;showHints=false;document.body.classList.add('showing');
   syncHints();
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=true);
   $('viewport').focus({preventScroll:true});
@@ -207,7 +247,7 @@ async function play(automatic=false) {
 }
 function stop() {
   if (!showing) return;
-  showing=false;stopAuto();resetPresentation();syncHints();
+  closeSpeaker();dismissTools();resetZoom();laser=false;eraser=false;showing=false;stopAuto();resetPresentation();syncHints();
   document.body.classList.remove('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=false);
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
@@ -402,7 +442,7 @@ function help() {
   para('在预览画面或放映画面上滚动鼠标滚轮即可翻页。放映时按 B 或 W 临时遮屏，再按一次恢复。笔迹在退出放映时清除。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 由内置的 PPTXjs 离线渲染。支持母版、分组和中文字体。缺少原字体时会替换，复杂图表可能有差异，原生动画和音视频暂不播放。');
-  para('AI 演示实验室 · Windows 播放器 0.4.3');
+  para('AI 演示实验室 · Windows 播放器 0.5.0');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -458,6 +498,7 @@ $('prev').onclick=prev;$('next').onclick=next;$('page').onclick=$('catalog').onc
 document.querySelector('[data-do=close]').onclick=closeDialog;
 function keyAction(key) {
   if ($('modal').open || $('shell').hidden) return false;
+  if(key==='Alt+F5'){openSpeaker();return true}
   if (presentationKey(key)) return true;
   if (menuAnchor && key==='Escape') {closeMenu();return true}
   const action=({__proto__:null,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,ArrowRight:next,ArrowDown:next,PageDown:next,
@@ -466,6 +507,8 @@ function keyAction(key) {
   return false;
 }
 document.addEventListener('keydown',e=>{
+  if(e.altKey&&e.key==='F5'&&deck&&!$('shell').hidden){e.preventDefault();openSpeaker();return}
+  if (toolsPanel&&e.key==='Enter')return;
   if (e.defaultPrevented || $('modal').open || e.altKey) return;
   if ($('shell').hidden) {
     if (e.key==='Escape' && deck) $('backToDeck').click();
@@ -491,10 +534,14 @@ window.addEventListener('message',e=>{
   if ($('shell').hidden) return;
   const frame=slideCache.get(current())?.querySelector('iframe');
   if (!frame || e.source!==frame.contentWindow || !$('curtain').hidden || penMode) return;
+  if(showing&&e.data?.showMenu&&Number.isFinite(e.data.x)&&Number.isFinite(e.data.y)){
+    const r=frame.getBoundingClientRect();
+    showTools(r.left+r.width*e.data.x,r.top+r.height*e.data.y);return;
+  }
   if (Number.isFinite(e.data?.playerWheel)) {turnWheel(e.data.playerWheel);return}
   if (showing && !$('modal').open && e.data?.playerBlankClick) {next();return}
   const key=e.data?.playerKey;
-  if(typeof key==='string' && (['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Shift+F5','Home','End','g','G','h','H','?','Enter','Backspace','Ctrl+p','Ctrl+a'].includes(key) || /^[bwenp0-9]$/i.test(key)))
+  if(typeof key==='string' && (['Alt+F5','ArrowLeft','ArrowUp','ArrowRight','ArrowDown','PageUp','PageDown','Escape',' ','F5','Shift+F5','Home','End','g','G','h','H','?','Enter','Backspace','Ctrl+p','Ctrl+a'].includes(key) || /^[bwenp0-9]$/i.test(key)))
     keyAction(key);
 });
 function pick(target=-1) {
@@ -575,6 +622,7 @@ async function streamPptx(file,target){
       if(importing.advance)go(i);
     }
     count++;
+    if(count===at+2){primeAdjacent();updateSpeaker()}
     $('count').textContent=(base+count)+' / '+(base+total)+' 页';
     for(const id of ['pos','page'])$(id).textContent=(at+1)+' / '+(base+total);
     // Return control to the browser between pages, also when minimized.
@@ -582,7 +630,7 @@ async function streamPptx(file,target){
       const frame=slideCache.get(current())?.querySelector('iframe');
       if(frame)await new Promise(done=>{
         const timer=setTimeout(done,1400);
-        frame.addEventListener('load',()=>{clearTimeout(timer);done()},{once:true});
+        slideCache.get(current()).ready.then(()=>{clearTimeout(timer);done()});
       });
     }
     if(count<total)await new Promise(done=>setTimeout(done,count===1?40:16));
@@ -648,6 +696,9 @@ function validate(data) {
     if (p.kind==='image'&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(p.src)) fail();
   }
 }
+if(window.speakerHost)startReceiver();else{
 initFiles();
 if (deck) {validate(deck);showWorkspace();refresh()}
 else startPlayer();
+
+}
