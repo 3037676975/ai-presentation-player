@@ -223,7 +223,7 @@ function go(i, force=false) {
 const prev = () => go(at-1), next = () => go(at+1);
 new ResizeObserver(layout).observe($('viewport'));
 function stopAuto() { clearInterval(autoTimer); autoTimer=null; }
-let fullscreenRequest=Promise.resolve();
+let fullscreenRequest=Promise.resolve(),enteringFullscreen=false;
 async function play(automatic=false) {
   if (showing || !deck || $('shell').hidden) return;
   if(modifying)setModify(false);
@@ -240,12 +240,14 @@ async function play(automatic=false) {
   if (automatic) autoTimer = setInterval(next,6000);
   if (!wasFull) {
     try {
+      enteringFullscreen=true;
       fullscreenRequest=document.documentElement.requestFullscreen();
       await fullscreenRequest;
       // Esc can be received while WebView2 is still entering full screen.
       if(!showing&&document.fullscreenElement)await document.exitFullscreen();
     }
     catch { /* Continue in borderless presentation mode inside this window. */ }
+    finally {enteringFullscreen=false}
   }
 }
 function stop() {
@@ -265,7 +267,8 @@ function stop() {
   layout();
 }
 document.addEventListener('fullscreenchange',()=>{
-  if (!document.fullscreenElement && showing) stop();
+  // An exit event can arrive after the user has already restarted with F5.
+  if (!document.fullscreenElement && showing && !enteringFullscreen) stop();
   requestAnimationFrame(layout);
   $('full').querySelector('span').textContent=document.fullscreenElement?'退出全屏':'全屏预览';
   layout();
