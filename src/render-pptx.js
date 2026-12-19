@@ -84,14 +84,22 @@ const pptxPages=(()=>{
       const font=family && !family.startsWith('+') ? family.replace(/["'\\;{}<>]/g,'').slice(0,100):'';
       if(chinese){
         const isSerif=/明朝|宋|仿宋|楷|Ming|SimSun|Serif|KaiTi/i.test(font);
-        span.style.fontFamily=(font?'"'+font+'",':'')+(isSerif?'"SimSun","Noto Serif CJK SC",serif':'"Microsoft YaHei","Noto Sans CJK SC",sans-serif');
+        span.style.fontFamily=(font?'"'+font+'",':'')+(isSerif?'"SimSun","Noto Serif CJK SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,serif':'"Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif');
       }
       if(size>0 && size<2000)span.style.fontSize=size+'px';
       const heavy=/Heavy|Black|特黑|大黑|超粗|极粗|粗黑|重黑/i.test(font);
       if(heavy)span.style.fontWeight='900';
       else if(/^(1|true)$/.test(bold)||/Bold|中黑|粗体/i.test(font))span.style.fontWeight='700';
       else if(bold!=null||chinese)span.style.fontWeight='400';
-      if(chinese)span.style.lineHeight='1.16';
+      if(chinese){
+        span.lang='zh-CN';
+        span.style.lineHeight='1.16';
+        const wrapper=span.closest('.slide-prgrph');
+        if(wrapper && !wrapper.style.fontSize){
+          wrapper.style.fontSize=span.style.fontSize.endsWith('px')?span.style.fontSize:'16px';
+          wrapper.style.fontWeight='400';
+        }
+      }
     });
   }
   function formatTables(root,doc,theme){
@@ -105,6 +113,10 @@ const pptxPages=(()=>{
         const [row,col]=cell.getAttribute('data-row')?.split(',').map(Number) || [cell.parentElement.rowIndex,cell.cellIndex];
         const tc=all(rows[row],'tc')[col];
         if(tc)formatRuns(cell,tc,null,null,theme);
+        for(const line of cell.querySelectorAll('.slide-prgrph > div')){
+          line.style.height='auto';
+          line.style.minWidth='0';
+        }
       }
     }
   }
@@ -113,7 +125,7 @@ const pptxPages=(()=>{
     for(const node of root.querySelectorAll('.text-block,svg text,svg tspan')){
       const family=node.style.fontFamily || node.getAttribute('font-family') || '';
       if(/(^|,)\s*(sans-serif|serif|monospace|system-ui)\s*$/i.test(family))continue;
-      node.style.fontFamily=(family&&family!=='inherit'?family+',':'')+'"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      node.style.fontFamily=(family&&family!=='inherit'?family+',':'')+'"Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif';
       if(node.style.fontWeight==='inherit' && /[\u3400-\u9fff]/.test(node.textContent))
         node.style.fontWeight='400';
     }
@@ -194,12 +206,12 @@ const pptxPages=(()=>{
       for(const child of [...bg.children])if(child.classList.contains('pptx-shape'))layer.append(child);
       if(layer.children.length){bg.style.isolation='isolate';root.append(layer)}
     }
-    const styles=PptxCore.BASE_CSS+'\n'+css+'\nhtml,body{margin:0;overflow:hidden;background:white}.pptxjs{position:absolute;transform-origin:0 0;top:0;left:0;font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif}.pptxjs .slide{margin:0;display:block}.pptxjs .text-block{font-weight:400}.pptxjs .content{box-sizing:border-box}';
+    const styles=PptxCore.BASE_CSS+'\n'+css+'\nhtml,body{margin:0;overflow:hidden;background:white}.pptxjs{position:absolute;transform-origin:0 0;top:0;left:0;font-family:"Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}.pptxjs .slide{margin:0;display:block}.pptxjs .text-block{font-weight:400}.pptxjs .content{box-sizing:border-box}';
     // Run our sizing code before locking down the renderer output. The outer
     // frame already denies network requests and has a unique sandbox origin.
     return '<script>(()=>{function fit(){const n=document.querySelector(".pptxjs");if(n)n.style.transform="scale("+Math.min(innerWidth/'+w+',innerHeight/'+h+')+")"}addEventListener("resize",fit);addEventListener("DOMContentLoaded",fit)})()<'+'/script>'+
       '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; connect-src \'none\'; frame-src \'none\'">'+
-      '<style>'+styles.replace(/</g,'\\3c ')+'</style><div class="pptxjs" style="width:'+w+'px;height:'+h+'px">'+root.outerHTML+'</div>';
+      '<style>'+styles.replace(/</g,'\\3c ')+'</style><div class="pptxjs" lang="zh-CN" style="width:'+w+'px;height:'+h+'px">'+root.outerHTML+'</div>';
   }
   return async function render(file,progress){
     const pkg=PptxCore.PptxPackage.fromBytes(await file.arrayBuffer(),{maxEntries:12000,maxUncompressedSize:240*1024*1024});

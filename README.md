@@ -4,7 +4,7 @@
 
 [下载轻量版 EXE](https://github.com/3037676975/ai-presentation-player/releases/latest/download/AI-Presentation-Player-Lite.exe) · [下载含案例的完整版 EXE](https://github.com/3037676975/ai-presentation-player/releases/latest/download/AI-Presentation-Player.exe) · [HTML 演示格式 1.0.0](docs/html-format.md) · [查看构建记录](https://github.com/3037676975/ai-presentation-player/actions)
 
-![我的文件、最近播放和两个原版案例](docs/recent.png)
+![轻量版的拖入区和最近播放](docs/lite.png)
 
 ## 启动
 
@@ -12,7 +12,7 @@
 
 在 Windows 10 / 11 **64 位 x64** 上双击运行。程序使用 .NET Framework 4.8 和 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。缺少运行时的电脑需先安装。没有代码签名，请从本仓库下载并核对同一版本的 SHA256SUMS.txt。
 
-不安装运行时也可下载 `Player.html`，用新版 Edge 或 Chrome 打开。两个版本都随附示例与界面资源，播放器无需登录或在线服务。
+可单独下载 [Player.html](https://github.com/3037676975/ai-presentation-player/releases/latest/download/Player.html)，使用新版 Edge 或 Chrome 打开。网页版本随附两个案例与界面资源，播放器无需登录或在线服务。
 
 ## 我的文件
 
@@ -22,11 +22,17 @@
 - **本机副本** 在播放器本地保存。移动原文件后仍可继续查看。原文件有更新时请重新导入。移除或清空记录会删除相应的缓存副本，不会删除原文件和内置案例。重要修改请另存为 HTML。
 - **隐私和存储** 播放记录不上传，也不会随分享文件导出。Windows 版与浏览器版分别存储。清理本机应用数据、清除站点数据或使用隐私浏览可能丢失记录。空间不足时会提示部分记录仅在本次会话中可用。早期版本没有保存的记录无法追溯。
 
+![完整版的最近播放和两个内置案例](docs/recent.png)
+
 ## 两个互动案例
 
 在「我的文件」点击案例卡片即可进入预览。两份演示均已内置在完整版 EXE 和网页版中。预览和放映直接渲染 HTML 复刻层，保留可交互的文字和图像。独立案例文件保留「原稿」对照功能。侧栏会给页名预留一行空间，超长页名悬停可查看全文。
 
 在 [发布页](https://github.com/3037676975/ai-presentation-player/releases/latest) 下载 Sanxingdui.html（三星堆 · 古蜀文明，3 页）或 Citrus.html（橘乡智变，4 页）。将文件拖入播放器即可翻页和点击互动。运行 `python examples/build.py` 可从仓库模板与资源生成两个独立 HTML 文件，输出到 `examples/output/`。
+
+[下载三星堆](https://github.com/3037676975/ai-presentation-player/releases/latest/download/Sanxingdui.html) · [下载橘乡智变](https://github.com/3037676975/ai-presentation-player/releases/latest/download/Citrus.html)
+
+![三星堆第二页全屏放映效果](docs/sanxingdui.png)
 
 ## 快速上手
 
