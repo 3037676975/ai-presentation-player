@@ -7,14 +7,62 @@ body.clean #screen :is(#canvas,#stage,.slide),body.full #screen :is(#canvas,.sli
 #screen .slide::after{content:none!important;box-shadow:none!important;display:none!important}
 body.clean #screen .paper{display:none!important}
 body.clean{background:#000!important}
-/* Mask only the thin green registration strips on the three original bitmap plates. */
-#screen #canvas .slide .painting{clip-path:inset(2px 2px 2.1px)!important}
-#screen #canvas .slide.gallery .bleed{inset:-6px!important;width:calc(100% + 12px)!important;height:calc(100% + 12px)!important}
-#screen #canvas .slide.history .bleed{inset:-5px!important;width:calc(100% + 10px)!important;height:calc(100% + 10px)!important;object-position:center!important}
-#screen #canvas .cover .bleed{object-position:50% -4px!important}
-#screen #canvas .cover .reflection{object-position:center calc(100% + 4px)!important}
-#screen #canvas .gallery .museum{left:auto;right:13px;width:91px}
-#screen #canvas .gallery .museum span{position:absolute;left:50%;width:194px;font-size:12px;letter-spacing:1.45px;line-height:16px;transform-origin:top center;transform:translateX(-50%) scale(.44)}
+/* Only one plate per page. Original edge strips stay outside the visible frame. */
+#screen #canvas .slide :is(.bleed,.reflection){display:none!important}
+#screen #canvas .slide .painting{
+  top:-3px;left:-4px;width:calc(100% + 8px);height:calc(100% + 6px);
+  object-fit:fill;mask-image:none;clip-path:inset(2px)!important
+}
+#screen #canvas .cover .painting{object-fit:cover;object-position:20% center}
+#canvas .cover .brand{top:17px;left:60px;font-size:17px;line-height:23px;letter-spacing:3px;transform:scale(.5);transform-origin:top left}
+#canvas .cover .brand span{font-size:16px;letter-spacing:2.6px}
+#canvas .cover .cover-title,#canvas .cover .motto{left:85px;width:288px;text-align:center}
+#canvas .cover .cover-title{top:174px;font-size:18px;letter-spacing:1.85px}
+#canvas .cover .motto{top:205px;font-size:13.5px;letter-spacing:5px}
+#canvas .cover .entrance{left:70px;top:56px;width:320px;height:174px}
+#canvas .cover .standing{top:204px;width:113px}
+#screen #canvas .history .painting{width:782px;left:-12px}
+#canvas .history h2{top:149px;font-size:16.3px;letter-spacing:.4px}
+#canvas .history h2:after{top:26px;width:155px}
+/* Lay out small labels at twice their size so minimum font settings do not
+   reflow the fixed design. Allow prose to wrap within the left column. */
+#canvas .history .intro{
+  left:29px;top:185px;width:374px;white-space:normal;text-wrap:balance;
+  line-break:strict;word-break:normal;font-size:22px;line-height:32px;letter-spacing:.2px;
+  transform:scale(.5);transform-origin:left top
+}
+#canvas .history .intro br{display:none}
+#canvas .history .mask{left:245px;top:118px;width:190px;height:182px}
+#canvas .history .scroll{left:584px;top:110px;width:146px;height:169px}
+#canvas .scroll .label{top:-13px;left:50%;transform:translateX(-50%);padding-left:2px}
+#canvas .scroll button{left:12px;width:122px;height:42px}
+#canvas .scroll button:nth-of-type(2){top:68px}
+#canvas .scroll button:nth-of-type(3){top:114px}
+#canvas .scroll button span{
+  position:absolute;top:21px;left:0;width:244px;line-height:31px;font-size:20.6px;
+  transform:scale(.5);transform-origin:top left
+}
+#canvas .history .archives{top:301px}
+#canvas .history .timeline{left:20px;top:339px;grid-template-columns:148px 119px 115px 118px}
+#canvas .timeline button{height:44px;min-width:0;display:block;padding:0}
+#canvas .timeline button b,#canvas .timeline button span{position:absolute;left:0;text-align:center;width:100%;margin:0}
+#canvas .timeline button b{top:0;font-size:12px;line-height:23px}
+#canvas .timeline button b em{font-size:17.5px;letter-spacing:-.25px}
+#canvas .timeline button span{top:26px;font-size:20px;line-height:27px;width:200%;transform-origin:top left;transform:scale(.5)}
+#canvas .timeline button+button:before{top:1px;bottom:4px}
+#screen #canvas .gallery .painting{width:764px;left:-13px}
+#canvas .gallery h1,#canvas .gallery .short{left:249px;width:202px;text-align:center}
+#canvas .gallery h1{top:30px;letter-spacing:1.25px}
+#canvas .gallery .short{top:58px;letter-spacing:.65px}
+#screen #canvas .gallery .museum{left:590px;top:42px;width:200px;font-size:18.5px;letter-spacing:3px;line-height:22px;transform:scale(.5);transform-origin:top center}
+#screen #canvas .gallery .museum span{display:block;font-size:12px;letter-spacing:1.2px;line-height:16px}
+#canvas .relics .label{bottom:43px;left:50%;transform:translateX(-50%)}
+#canvas .relics button span{
+  position:absolute;left:0;bottom:4px;width:200%;line-height:29px;
+  padding:0;font-size:20px;letter-spacing:.3px;transform:scale(.5);transform-origin:bottom left;text-align:center
+}
+body.clean #highlights{display:none}
+body.clean #canvas .slide button:focus-visible{outline:1px solid #957339;outline-offset:1px}
 /* The Citrus artwork extends 3 design pixels beyond the slide. Clip it once,
    at the viewport, to avoid a fractional seam on the 567px design grid. */
 @media screen {

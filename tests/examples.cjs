@@ -259,6 +259,53 @@ const {pathToFileURL}=require('node:url');
     await checkPicture(live);
     assert.equal(await page.locator('#thumbs .thumb').count(),3);
     assert.equal(await page.locator('#myFiles').isVisible(),false);
+    await page.setViewportSize({width:1920,height:1080});
+    await page.click('#play');
+    await page.waitForFunction(()=>showing && !!document.fullscreenElement);
+    await page.mouse.move(5,5);
+    for(let index=0;index<3;index++){
+      if(index) await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(n=>at===n,index);
+      await checkPicture(live);
+      const slide=live.locator('.slide:not([hidden])');
+      await slide.evaluate(async e=>{await e.ownerDocument.fonts.ready});
+      await page.screenshot({path:'test-out/Shu'+(index+1)+'.png',animations:'disabled'});
+      const problems=await slide.evaluate(s=>{
+        const issues=[];
+        const bounds=el=>el.getBoundingClientRect();
+        const center=el=>bounds(el).left+bounds(el).width/2;
+        const rect=sel=>bounds(s.querySelector(sel));
+        const centerDiff=(a,b)=>Math.abs(center(s.querySelector(a))-center(s.querySelector(b)));
+        const inside=(sel,outer)=>{for(const node of s.querySelectorAll(sel)){
+          const p=bounds(node.closest(outer)),r=bounds(node);
+          if(r.left<p.left-1 || r.right>p.right+1 || r.bottom>p.bottom+1 ||
+            node.scrollWidth>node.clientWidth+1) issues.push(sel+' overflow');
+        }};
+        if(s.classList.contains('cover')){
+          if(centerDiff('.cover-title','.motto')>1 || rect('.cover-title').bottom>rect('.motto').top)
+            issues.push('cover alignment');
+        }else if(s.classList.contains('history')){
+          if(rect('.intro').right>rect('.mask').left-8 || rect('.intro').bottom>rect('.archives').top-5 ||
+            rect('.intro').top<=rect('h2').bottom) issues.push('intro collision');
+          if(centerDiff('.scroll','.scroll .label')>1) issues.push('label center');
+          inside('.timeline b,.timeline span,.scroll span','button');
+          for(const b of s.querySelectorAll('.timeline button')) {
+            if(bounds(b.querySelector('b')).bottom>bounds(b.querySelector('span')).top) issues.push('year collision');
+          }
+        }else{
+          inside('.relics span','.relics button');
+          if(centerDiff('h1','.short')>1 || rect('h1').bottom>=rect('.short').top) issues.push('gallery title');
+          for(const b of s.querySelectorAll('.relics button'))
+            if(bounds(b.querySelector('.label')).bottom>=bounds(b.querySelector('span')).top) issues.push('relic collision');
+        }
+        return issues;
+      });
+      assert.deepEqual(problems,[],'Sanxingdui page '+(index+1)+' '+problems.join(', '));
+    }
+    console.log('Sanxingdui 3 pages: headings, mask clearance, archive columns and four captions passed');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!showing && !document.fullscreenElement);
+    await page.setViewportSize({width:1440,height:900});
     await page.goto(pathToFileURL(path.resolve('examples/output/Citrus.html')).href);
     assert.equal(await page.locator('body.reference').count(),0);
     await page.click('#refMode');
