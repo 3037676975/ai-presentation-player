@@ -223,6 +223,7 @@ function go(i, force=false) {
 const prev = () => go(at-1), next = () => go(at+1);
 new ResizeObserver(layout).observe($('viewport'));
 function stopAuto() { clearInterval(autoTimer); autoTimer=null; }
+let fullscreenRequest=Promise.resolve();
 async function play(automatic=false) {
   if (showing || !deck || $('shell').hidden) return;
   if(importing)importing.played=true;else recordPlay();
@@ -238,9 +239,10 @@ async function play(automatic=false) {
   if (automatic) autoTimer = setInterval(next,6000);
   if (!wasFull) {
     try {
-      await document.documentElement.requestFullscreen();
+      fullscreenRequest=document.documentElement.requestFullscreen();
+      await fullscreenRequest;
       // Esc can be received while WebView2 is still entering full screen.
-      if (!showing && document.fullscreenElement) await document.exitFullscreen();
+      // stop() waits for this request before leaving fullscreen.
     }
     catch { /* Continue in borderless presentation mode inside this window. */ }
   }
@@ -250,7 +252,14 @@ function stop() {
   closeSpeaker();dismissTools();resetZoom();laser=false;eraser=false;showing=false;stopAuto();resetPresentation();syncHints();
   document.body.classList.remove('showing');
   document.querySelectorAll('header,aside,footer').forEach(a=>a.inert=false);
-  if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  // Don't accept a shelf click while the native window is still resizing.
+  const shelf=$('myFiles');
+  shelf.disabled=true;
+  const restore=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{shelf.disabled=false}));
+  fullscreenRequest.catch(()=>{}).then(async()=>{
+    if(!showing&&document.fullscreenElement)await document.exitFullscreen();
+  }).then(restore,restore);
+  setTimeout(()=>{shelf.disabled=false},800);
   $('viewport').scrollTo(0,0);
   layout();
 }

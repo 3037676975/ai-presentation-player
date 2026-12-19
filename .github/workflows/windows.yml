@@ -47,7 +47,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
       (github.event_name == 'push' && github.repository == '3037676975/ai-presentation-player' &&
-      github.event.before == '22e62899453edef242c4bc50ca18482e3b5185ba' &&
+      github.event.before == '86b5b92662537f68eb4d9ac9b0a3bc9e9f6b33c2' &&
       github.event.head_commit.message == 'Release v0.5.0'))
     needs: windows
     runs-on: ubuntu-latest
