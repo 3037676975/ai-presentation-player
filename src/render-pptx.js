@@ -207,11 +207,14 @@ const pptxPages=(()=>{
       if(layer.children.length){bg.style.isolation='isolate';root.append(layer)}
     }
     const styles=PptxCore.BASE_CSS+'\n'+css+'\nhtml,body{margin:0;overflow:hidden;background:white}.pptxjs{position:absolute;transform-origin:0 0;top:0;left:0;font-family:"Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}.pptxjs .slide{margin:0;display:block}.pptxjs .text-block{font-weight:400}.pptxjs .content{box-sizing:border-box}';
-    // Run our sizing code before locking down the renderer output. The outer
-    // frame already denies network requests and has a unique sandbox origin.
-    return '<script>(()=>{function fit(){const n=document.querySelector(".pptxjs");if(n)n.style.transform="scale("+Math.min(innerWidth/'+w+',innerHeight/'+h+')+")"}addEventListener("resize",fit);addEventListener("DOMContentLoaded",fit)})()<'+'/script>'+
-      '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; connect-src \'none\'; frame-src \'none\'">'+
-      '<style>'+styles.replace(/</g,'\\3c ')+'</style><div class="pptxjs" lang="zh-CN" style="width:'+w+'px;height:'+h+'px">'+root.outerHTML+'</div>';
+    // Let the browser scale the complete page atomically. A newly attached
+    // iframe may initially report zero height, particularly on first import.
+    // A viewBox follows the stage without a resize script or timing dependency.
+    return '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; connect-src \'none\'; frame-src \'none\'">'+
+      '<style>'+styles.replace(/</g,'\\3c ')+'html,body{height:100%;width:100%}</style>'+
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block">'+
+      '<foreignObject x="0" y="0" width="'+w+'" height="'+h+'"><div xmlns="http://www.w3.org/1999/xhtml" class="pptxjs" lang="zh-CN" style="width:'+w+'px;height:'+h+'px">'+
+      root.outerHTML+'</div></foreignObject></svg>';
   }
   return async function render(file,progress){
     const pkg=PptxCore.PptxPackage.fromBytes(await file.arrayBuffer(),{maxEntries:12000,maxUncompressedSize:240*1024*1024});

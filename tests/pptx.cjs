@@ -30,8 +30,10 @@ const fixture=require('./fixture.cjs');
       assert.deepEqual(picture,['125%','-12.5%','0.8']);
       const cell=live.getByText('表格单元格',{exact:true});
       await cell.evaluate(n=>n.ownerDocument.fonts.ready.then(()=>true));
+      await page.waitForTimeout(180);
       await page.screenshot({path:'test-out/Cell.png'});
-      console.log('CJK table',await cell.evaluate(n=>[n.innerText,n.outerHTML.slice(0,450),getComputedStyle(n).font,n.getBoundingClientRect().width]));
+      console.log('CJK table',await cell.evaluate(n=>[n.innerText,n.outerHTML.slice(0,450),getComputedStyle(n).font,n.getBoundingClientRect().width,innerWidth,innerHeight,
+        ...[n.closest('table'),n.closest('.slide'),n.closest('.pptxjs')].map(v=>[v?.offsetWidth,v?.getBoundingClientRect().width,v?.getBoundingClientRect().height])]));
       await cell.waitFor({state:'visible'});
       const fallback=await cell.evaluate(n=>getComputedStyle(n).fontFamily);
       assert.match(fallback,/SimSun/);assert.match(fallback,/serif/);
