@@ -15,7 +15,7 @@
       document.body.dataset.testResult='passed';return;
     }
     if (window.verifyRestart) {
-      assert(!$('files').hidden && !$('welcome'), 'startup repeated on relaunch');
+      assert(!$('files').hidden, 'relaunch should open files behind the logo');
       const rows=await historyList();
       assert(rows.length===1 && rows[0].at===1 && !rows[0].sample,'relaunch did not restore progress');
       await resume(rows[0]);

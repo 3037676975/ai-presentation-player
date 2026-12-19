@@ -271,7 +271,7 @@ const pptxPages=(()=>{
       '<foreignObject x="0" y="0" width="'+w+'" height="'+h+'"><div xmlns="http://www.w3.org/1999/xhtml" class="pptxjs" lang="zh-CN" style="width:'+w+'px;height:'+h+'px">'+
       root.outerHTML+'</div></foreignObject></svg>';
   }
-  return async function render(file,progress){
+  return async function render(file,progress,emit){
     const pkg=PptxCore.PptxPackage.fromBytes(await file.arrayBuffer(),{maxEntries:12000,maxUncompressedSize:240*1024*1024});
     const slides=PptxCore.listSlides(pkg);
     if(!slides.length)return basicPptx(file,progress);
@@ -280,6 +280,7 @@ const pptxPages=(()=>{
     function part(path){if(!path)return null;if(!cache.has(path))cache.set(path,xml(pkg,path));return cache.get(path)}
     let bytes=0,fallback;
     for(const info of slides){
+      if(emit&&pages.length)await emit(pages.at(-1),slides.length);
       progress(info.number);
       if(info.number%3===1)await new Promise(resolve=>setTimeout(resolve,0));
       const doc=xml(pkg,info.file);normalizeGroups(doc,pkg,info.file);
@@ -314,12 +315,15 @@ const pptxPages=(()=>{
       if((bytes+=src.length)>120*1024*1024)throw Error('预览数据过大，请分批导入。');
       pages.push({name:name||'第 '+info.number+' 页',kind:'html',src,fonts,ratio:width/height});
     }
+    if(emit&&pages.length)await emit(pages.at(-1),slides.length);
     return pages;
   };
 })();
-async function readPptx(file,progress){
-  try{return await pptxPages(file,progress)}
+async function readPptx(file,progress,emit){
+  let started=false;
+  try{return await pptxPages(file,progress,emit&&((p,n)=>{started=true;return emit(p,n)}))}
   catch(error){
+    if(started)throw error;
     if(error instanceof Error&&/[\u4e00-\u9fff]/.test(error.message))throw error;
     console.warn('PPTX',error.message);
     return basicPptx(file,progress);

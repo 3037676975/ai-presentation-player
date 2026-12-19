@@ -129,7 +129,12 @@ function layout() {
   box.style.alignItems = factor/ratio>height+1 ? 'flex-start':'center';
   box.style.overflow = 'hidden';
 }
+let importing=null;
 function go(i, force=false) {
+  if(importing&&i===deck.pages.length&&i<importing.total){
+    importing.advance=true;return;
+  }
+  if(importing)importing.advance=false;
   if (i<0 || i>=deck.pages.length) {
     if (autoTimer) stopAuto();
     if (showing) return;
@@ -180,7 +185,7 @@ new ResizeObserver(layout).observe($('viewport'));
 function stopAuto() { clearInterval(autoTimer); autoTimer=null; }
 async function play(automatic=false) {
   if (showing || !deck || $('shell').hidden) return;
-  recordPlay();
+  if(importing)importing.played=true;else recordPlay();
   wasFull = !!document.fullscreenElement;
   closeMenu();
   clearTimeout(toastTimer);$('toast').classList.remove('visible');
@@ -373,6 +378,7 @@ function deckHTML() {
   return '<!doctype html>\n' + doc.outerHTML;
 }
 function saveDeck() {
+  if(busy)return toast('页面仍在加载，请稍后导出');
   const blob=new Blob([deckHTML()],{type:'text/html;charset=utf-8'});
   const url=URL.createObjectURL(blob), link=el('a');
   link.href=url;
@@ -381,6 +387,7 @@ function saveDeck() {
   setTimeout(()=>URL.revokeObjectURL(url),120000);closeDialog();
 }
 function share() {
+  if(busy)return toast('页面仍在加载，请稍后分享');
   panel('分享演示');
   para(deck.title+' · '+deck.pages.length+' 页');
   para('将播放器、当前页面和备注合成一个 HTML 文件。收件人可用新版 Edge 或 Chrome 离线打开。');
@@ -395,7 +402,7 @@ function help() {
   para('在预览画面或放映画面上滚动鼠标滚轮即可翻页。放映时按 B 或 W 临时遮屏，再按一次恢复。笔迹在退出放映时清除。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 由内置的 PPTXjs 离线渲染。支持母版、分组和中文字体。缺少原字体时会替换，复杂图表可能有差异，原生动画和音视频暂不播放。');
-  para('AI 演示实验室 · Windows 播放器 0.4.2');
+  para('AI 演示实验室 · Windows 播放器 0.4.3');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -538,12 +545,73 @@ async function parseFiles(files) {
     if (!pages.length) throw new Error('没有找到可预览的页面。');
     return {pages,ppt,savedTitle};
 }
+async function streamPptx(file,target){
+  const adding=target===-2||target>=0;
+  const base=adding?deck.pages.length-(target>=0?1:0):0;
+  const origin=adding?null:{id:library?await fingerprint([file]):null,type:'PPTX',filename:file.name};
+  let count=0;
+  const emit=async(page,total)=>{
+    if(base+total>200)throw Error('单个演示最多支持 200 页。');
+    if(!count){
+      importing={total:base+total};
+      if(!adding)setDeck({title:file.name.slice(0,-5),pages:[page]},origin);
+      else{
+        const start=target>=0?target:base;
+        deck.pages.splice(start,target>=0?1:0,page);
+        dirty=true;markEdited();refresh(start);
+      }
+      clearTimeout(toastTimer);$('toast').classList.remove('visible');
+    }else{
+      const i=target>=0?target+count:deck.pages.length;
+      deck.pages.splice(i,0,page);
+      if(i===deck.pages.length-1)$('thumbs').append(thumbnail(page,i));
+      else{
+        // Only the suffix changes indices when replacing a slide.
+        if(at>=i)at++;
+        const thumbs=$('thumbs');
+        for(const b of [...thumbs.children].slice(i)){releasePreviews(b);b.remove()}
+        for(let j=i;j<deck.pages.length;j++)thumbs.append(thumbnail(deck.pages[j],j));
+      }
+      if(importing.advance)go(i);
+    }
+    count++;
+    $('count').textContent=(base+count)+' / '+(base+total)+' 页';
+    for(const id of ['pos','page'])$(id).textContent=(at+1)+' / '+(base+total);
+    // Return control to the browser between pages, also when minimized.
+    if(count===1&&total>1){
+      const frame=slideCache.get(current())?.querySelector('iframe');
+      if(frame)await new Promise(done=>{
+        const timer=setTimeout(done,1400);
+        frame.addEventListener('load',()=>{clearTimeout(timer);done()},{once:true});
+      });
+    }
+    if(count<total)await new Promise(done=>setTimeout(done,count===1?40:16));
+  };
+  try{
+    const pages=await readPptx(file,()=>{},emit);
+    if(!count)for(const p of pages)await emit(p,pages.length);
+    if(!showing)toast(pages.some(p=>p.kind==='image')?'部分页面使用简化预览':'PPTX 已导入 · '+count+' 页',1900);
+  }catch(err){
+    if(!count)throw err;
+    dirty=true;markEdited();
+    toast('已打开前 '+count+' 页，后续页面加载失败。'+err.message,6000);
+  }finally{
+    const state=importing;importing=null;
+    if(state){
+      $('count').textContent=deck.pages.length+' 页';
+      for(const id of ['pos','page'])$(id).textContent=(at+1)+' / '+deck.pages.length;
+      if(state.played&&count+base===state.total)recordPlay();
+    }
+  }
+}
 async function loadFiles(files,target) {
   if (!files.length || busy) return;
   if (target===-1 && dirty) return confirmAction('替换当前演示','当前修改将被替换，请先导出需要保留的内容。','继续导入',()=>loadFiles(files,-3));
   busy=true;
   try {
     toast('正在读取本地文件…',120000);
+    if(files.length===1&&/\.pptx$/i.test(files[0].name)&&files[0].size<=100*1024*1024)
+      return await streamPptx(files[0],target);
     const {pages,ppt,savedTitle}=await parseFiles(files);
     if(pages.length+(target===-2||target>=0?deck.pages.length-(target>=0?1:0):0)>200)
       throw new Error('单个演示最多支持 200 页。');

@@ -154,14 +154,31 @@ const scaledPreviews=new ResizeObserver(entries=>{
     if (frame && e.contentRect.width) frame.style.transform='scale('+(e.contentRect.width/1280)+')';
   }
 });
+// Keep recently scrolled PPTX thumbnails mounted, even while presenting.
+const parked=new Map();
+function forgetPreview(target){
+  parked.delete(target);
+  scaledPreviews.unobserve(target);
+  target.querySelector('iframe')?.remove();
+}
 const visiblePreviews=new IntersectionObserver(entries=>{
   for (const {target,isIntersecting} of entries) {
     if (!target.isConnected) continue;
     const frame=target.querySelector('iframe');
     if (!isIntersecting) {
-      scaledPreviews.unobserve(target);
-      frame?.remove();
-    } else if (!frame && target.page) {
+      if(!frame)continue;
+      if(!target.page?.fonts){forgetPreview(target);continue}
+      parked.set(target,target.page.src.length);
+      let size=0;
+      for(const bytes of parked.values())size+=bytes;
+      while(parked.size>12||size>96*1024*1024){
+        const oldest=parked.keys().next().value;
+        size-=parked.get(oldest);forgetPreview(oldest);
+      }
+      continue;
+    }
+    parked.delete(target);
+    if (!frame && target.page) {
       const f=htmlFrame(target.page,true);
       f.style.height=Math.round(1280/target.page.ratio)+'px';
       f.style.transform='scale('+(target.clientWidth/1280)+')';
@@ -172,7 +189,7 @@ const visiblePreviews=new IntersectionObserver(entries=>{
 });
 function releasePreviews(container) {
   for (const n of container.querySelectorAll('.html-mini')) {
-    visiblePreviews.unobserve(n);scaledPreviews.unobserve(n);
+    visiblePreviews.unobserve(n);forgetPreview(n);
     n.replaceChildren();delete n.page;
   }
 }
