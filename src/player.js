@@ -191,7 +191,7 @@ function go(i, force=false) {
   const waiting=painted&&painted!==slide&&!slide.loaded;
   if(waiting)painted.classList.add('hold');
   slide.classList.toggle('pending',!!waiting);
-  for (const layer of $('stage').children) {
+  for (const layer of $('stage').querySelectorAll(':scope > .slide-layer')) {
     if (layer===slide || layer.inert) continue;
     layer.inert=true;
     layer.classList.remove('transition');
@@ -242,7 +242,7 @@ async function play(automatic=false) {
       fullscreenRequest=document.documentElement.requestFullscreen();
       await fullscreenRequest;
       // Esc can be received while WebView2 is still entering full screen.
-      // stop() waits for this request before leaving fullscreen.
+      if(!showing&&document.fullscreenElement)await document.exitFullscreen();
     }
     catch { /* Continue in borderless presentation mode inside this window. */ }
   }
@@ -256,8 +256,8 @@ function stop() {
   const shelf=$('myFiles');
   shelf.disabled=true;
   const restore=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{shelf.disabled=false}));
-  fullscreenRequest.catch(()=>{}).then(async()=>{
-    if(!showing&&document.fullscreenElement)await document.exitFullscreen();
+  (document.fullscreenElement ? document.exitFullscreen().catch(()=>{}) : fullscreenRequest.catch(()=>{})).then(async()=>{
+    if(!showing&&document.fullscreenElement)await new Promise(done=>setTimeout(done,90));
   }).then(restore,restore);
   setTimeout(()=>{shelf.disabled=false},800);
   $('viewport').scrollTo(0,0);

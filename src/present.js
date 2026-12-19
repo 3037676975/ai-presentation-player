@@ -81,7 +81,7 @@ function drawOverlay() {
     const line=document.createElementNS(ns,'path');
     line.setAttribute('d',d);svg.append(line);return line;
   };
-  strokes.forEach(add);layer.append(svg);
+  strokes.forEach(add);$('stage').append(svg);
   if(laser||eraser){
     svg.classList.add('drawing');svg.onclick=e=>e.stopPropagation();
     if(eraser){
