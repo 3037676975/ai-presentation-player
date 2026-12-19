@@ -118,6 +118,7 @@ function showWorkspace() {
   }
 }
 function setDeck(data,origin,start=0) {
+  if(modifying)setModify(false);
   currentRecord=null;source=origin;dirty=false;deck=data;
   showWorkspace();refresh(Math.max(0,Math.min(start,data.pages.length-1)));
 }

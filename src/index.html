@@ -15,6 +15,12 @@
 <clipPath id="cloudOutline" clipPathUnits="objectBoundingBox">
 <path d="M.15 .438C.16 .256 .249 .115 .38 .115C.451 .115 .502 .15 .553 .232C.68 .186 .784 .256 .808 .434C.906 .465 .962 .556 .958 .67C.951 .815 .875 .907 .763 .907H.22C.11 .907 .042 .81 .042 .663C.042 .558 .088 .482 .15 .438Z"/>
 </clipPath>
+<symbol id="i-pic" viewBox="0 0 24 24"><path d="M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M15 8h.1"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6 M4 10h10a6 6 0 0 1 0 12"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4 M9 22h6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></symbol>
 <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7q0 2 2 2h12q2 0 2-2v-7 M12 15V3m-5 5 5-5 5 5"/></symbol>
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
 <symbol id="i-more" viewBox="0 0 24 24"><path stroke-width="3.4" d="M4 12h.1M12 12h.1M20 12h.1"/></symbol>
@@ -56,9 +62,8 @@
     <h1 id="title"></h1><span class="state"><i></i>离线</span>
     <nav>
       <button id="share" title="分享 · 导出离线演示" aria-label="分享" data-icon="share"></button>
-      <button id="catalog" data-icon="list">目录</button>
+      <button id="catalog" data-icon="list">页面管理</button>
       <button id="more" data-icon="more" aria-expanded="false">更多</button>
-      <button id="edit" class="outline" data-icon="pen">修改演示</button>
       <button id="play" class="primary" data-icon="play" title="从当前页放映 (Shift+F5)，按 Esc 退出">开始放映</button>
     </nav>
   </header>
@@ -82,7 +87,7 @@
     <button id="myFiles" data-icon="folder" title="我的文件 · 最近播放和演示案例">我的文件<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
   </aside>
   <main>
-    <div class="heading"><b>预览</b><span class="rule"></span><span id="pos" aria-live="polite"></span><img src="@art/hills.webp" alt=""></div>
+    <div class="heading"><div class="modes"><button id="previewMode" aria-pressed="true">预览</button><button id="modifyMode" data-icon="pen" aria-pressed="false">修改</button></div><span class="rule"></span><span id="pos" aria-live="polite"></span><span hidden id="modeInfo"></span><img src="@art/hills.webp" alt=""></div>
     <div id="viewport" tabindex="-1">
       <section id="stage" aria-label="当前演示页"></section>
     </div>
@@ -96,7 +101,27 @@
       <button id="tips" data-icon="hand" role="switch" aria-checked="true" title="显示或隐藏画面中的交互热点">交互<span class="hotspot-indicator"></span></button>
       <span class="rule"></span>
       <button id="full" data-icon="full" title="全屏预览，保留工作区"><span>全屏预览</span></button>
-    </div></footer>
+    </div>
+    <section id="composer" hidden aria-label="修改要求">
+      <div class="compose-row">
+        <button id="visual" data-icon="pic" aria-pressed="true">视觉设计</button>
+        <button id="motion" data-icon="bolt" aria-pressed="false">交互动画</button>
+        <span class="stretch"></span>
+        <button id="undoPrompt" data-icon="undo" aria-label="撤销输入"><span>撤销</span></button>
+        <button id="drafts" data-icon="clock" aria-label="历史记录"><span>历史记录</span></button>
+      </div>
+      <textarea id="requestText" maxlength="3000" aria-label="修改要求" rows="2"></textarea>
+      <div class="compose-row">
+        <input id="reference" hidden type="file" accept="image/png,image/jpeg,image/webp">
+        <button id="attach" data-icon="pic" aria-label="添加图片"><span>上传参考图</span></button>
+        <button id="attachment" hidden title="点击移除图片"><img alt="参考图"> ×</button>
+        <select id="scope" aria-label="修改范围"><option>仅当前页</option><option>全部页面</option></select>
+        <span class="stretch"></span>
+        <small>仅保存草稿 · AI 未接入</small>
+        <button id="voice" data-icon="mic" aria-label="语音输入（未接入）"><span>语音输入</span></button>
+        <button id="sendDraft" data-icon="send" aria-label="保存本次修改要求" title="保存到本次会话，不发送给 AI"></button>
+      </div>
+    </section></footer>
   </main>
 </div>
 <div id="menu" hidden></div>

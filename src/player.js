@@ -177,7 +177,7 @@ function go(i, force=false) {
     $('viewport').focus({preventScroll:true});
   if(!force)previousPage=at;
   resetZoom();dismissTools();
-  at=i;savePosition();
+  at=i;savePosition();if(modifying)syncDraft();
   const pageNo = (at+1)+' / '+deck.pages.length;
   for (const id of ['pos','page']) $(id).textContent = pageNo;
   for (const [idx,b] of Array.from($('thumbs').children).entries()) {
@@ -226,6 +226,7 @@ function stopAuto() { clearInterval(autoTimer); autoTimer=null; }
 let fullscreenRequest=Promise.resolve();
 async function play(automatic=false) {
   if (showing || !deck || $('shell').hidden) return;
+  if(modifying)setModify(false);
   if(importing)importing.played=true;else recordPlay();
   wasFull = !!document.fullscreenElement;
   closeMenu();
@@ -299,16 +300,20 @@ function confirmAction(title,text,yes,fn) {
   actions(button('取消',closeDialog),button(yes,()=>{closeDialog();fn()},'primary'));
 }
 function catalog() {
-  panel('页面目录');
+  panel(showing?'页面目录':'页面管理');
+  if(!showing){
+    const manage=button('编辑页面与备注',edit,'outline');manage.id='edit';
+    manage.disabled=busy;$('panel').append(manage);
+  }
   $('panel').append(...deck.pages.map(thumbnail));
   $('panel').querySelector('.selected').scrollIntoView({block:'nearest'});
 }
 function edit() {
   if (busy) return;
   // Keep content strings shared. Mutations affect only this dialog until applied.
-  const draft=deck.pages.map(p=>({...p}));
+  const draft=deck.pages.map(p=>{const copy={...p};if(work.has(p))work.set(copy,work.get(p));return copy});
   let index=at, loading=false;
-  panel('修改演示');
+  panel('编辑页面与备注');
   const editor=el('div','editor');
   const info=el('div','edit-info');
   const rows=el('div','page-list');
@@ -451,7 +456,7 @@ function help() {
   para('在预览画面或放映画面上滚动鼠标滚轮即可翻页。放映时按 B 或 W 临时遮屏，再按一次恢复。笔迹在退出放映时清除。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
   para('PPTX 由内置的 PPTXjs 离线渲染。支持母版、分组和中文字体。缺少原字体时会替换，复杂图表可能有差异，原生动画和音视频暂不播放。');
-  para('AI 演示实验室 · Windows 播放器 0.5.0');
+  para('AI 演示实验室 · Windows 播放器 0.5.1');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -480,7 +485,7 @@ document.addEventListener('pointerdown',e=>{
 window.addEventListener('resize',closeMenu);
 $('more').onclick=()=>menu('more',[
   ['追加页面',()=>pick(-2)], ['自动放映',()=>play(true),'6 秒/页'],
-  ['讲解备注',()=>{panel('讲解备注');para(current().notes||'尚未填写。可在「修改演示」中添加备注。')}],
+  ['讲解备注',()=>{panel('讲解备注');para(current().notes||'尚未填写。可在「页面管理」中添加备注。')}],
   ['操作指南',help,'?']
 ]);
 function syncHints() {
@@ -502,7 +507,7 @@ $('full').onclick=async()=>{
     else await document.documentElement.requestFullscreen();
   } catch { toast('暂时无法进入全屏预览'); }
 };
-$('edit').onclick=edit;$('play').onclick=()=>play();$('share').onclick=share;
+$('play').onclick=()=>play();$('share').onclick=share;
 $('prev').onclick=prev;$('next').onclick=next;$('page').onclick=$('catalog').onclick=catalog;
 document.querySelector('[data-do=close]').onclick=closeDialog;
 function keyAction(key) {
@@ -516,6 +521,7 @@ function keyAction(key) {
   return false;
 }
 document.addEventListener('keydown',e=>{
+  if(e.target.closest?.('#composer')){if(e.key==='Escape')setModify(false);return}
   if(e.altKey&&e.key==='F5'&&deck&&!$('shell').hidden){e.preventDefault();openSpeaker();return}
   if (toolsPanel&&e.key==='Enter')return;
   if (e.defaultPrevented || $('modal').open || e.altKey) return;
@@ -705,6 +711,77 @@ function validate(data) {
     if (p.kind==='image'&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(p.src)) fail();
   }
 }
+// Session-only drafts. Never serialize reference images or prompts into the presentation.
+const work=new WeakMap();
+let modifying=false,task='visual';
+function activeDraft(){
+  const page=current();
+  if(!work.has(page))work.set(page,{});
+  return work.get(page)[task]??={text:'',scope:0,undo:[],history:[]};
+}
+function syncDraft(){
+  const d=activeDraft(),visual=task==='visual';
+  $('visual').setAttribute('aria-pressed',visual);
+  $('motion').setAttribute('aria-pressed',!visual);
+  $('modeInfo').textContent=visual?'效果图设计':'HTML 复刻与动画';
+  $('requestText').placeholder=visual?'描述想要的画面，或上传参考图…':'例如，点击青铜面具，淡入文物介绍卡片…';
+  $('requestText').value=d.text;
+  $('scope').selectedIndex=d.scope;
+  $('attachment').hidden=!d.file;
+  const img=$('attachment').querySelector('img');
+  if(img.src)URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+  if(d.file)img.src=URL.createObjectURL(d.file);
+  $('attach').querySelector('span').textContent=d.file?'替换图片':visual?'上传参考图':'添加素材';
+  $('undoPrompt').disabled=!d.undo.length;
+}
+function setModify(on){
+  modifying=on;
+  $('shell').classList.toggle('modifying',on);
+  $('previewMode').setAttribute('aria-pressed',!on);
+  $('modifyMode').setAttribute('aria-pressed',on);
+  $('composer').hidden=$('modeInfo').hidden=!on;
+  if(on)syncDraft();
+  requestAnimationFrame(layout);
+}
+$('previewMode').onclick=()=>setModify(false);
+$('modifyMode').onclick=()=>setModify(true);
+for(const t of ['visual','motion'])$(t).onclick=()=>{task=t;syncDraft();$('requestText').focus()};
+$('requestText').oninput=e=>{
+  const d=activeDraft();
+  if(!e.isComposing){d.undo.push(d.text);if(d.undo.length>50)d.undo.shift()}
+  d.text=e.target.value;$('undoPrompt').disabled=!d.undo.length;
+};
+$('scope').onchange=e=>activeDraft().scope=e.target.selectedIndex;
+$('undoPrompt').onclick=()=>{const d=activeDraft();d.text=d.undo.pop()??d.text;syncDraft()};
+$('attach').onclick=()=>$('reference').click();
+$('reference').onchange=e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)return toast('请选择 10 MB 以内的 PNG、JPG 或 WebP 图片');
+  activeDraft().file=file;syncDraft();
+};
+$('attachment').onclick=()=>{delete activeDraft().file;syncDraft()};
+$('voice').onclick=()=>toast('语音识别尚未接入，请先输入文字');
+$('sendDraft').onclick=()=>{
+  const d=activeDraft();
+  if(!d.text.trim()&&!d.file){$('requestText').focus();return toast('请输入修改要求或添加图片')}
+  d.history.unshift({text:d.text,scope:d.scope,file:d.file});
+  d.history.length=Math.min(10,d.history.length);
+  toast('已保存到本次会话，未调用 AI，画面保持不变');
+};
+$('drafts').onclick=()=>{
+  const d=activeDraft();
+  panel('历史记录 · '+(task==='visual'?'视觉设计':'交互动画'));
+  para('第 '+(at+1)+' 页 · 仅保留本次会话最近 10 条草稿，点击可恢复。');
+  if(!d.history.length)para('暂无草稿，点击输入框右下角的箭头保存。');
+  for(const entry of d.history){
+    $('panel').append(button((entry.scope?'全部页面':'仅当前页')+' · '+(entry.text||entry.file.name),()=>{
+      d.undo.push(d.text);Object.assign(d,entry);closeDialog();syncDraft();
+    },'draft-entry'));
+  }
+};
+
 if(window.speakerHost)startReceiver();else{
 initFiles();
 if (deck) {validate(deck);showWorkspace();refresh()}

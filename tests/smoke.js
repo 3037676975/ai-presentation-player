@@ -62,12 +62,12 @@
     assert(!(await historyList()).length, 'clear history');
     const testPages=Array.from({length:3},(_,i)=>new File(['<p>Test '+i+'</p>'],'Page'+i+'.html'));
     await loadFiles(testPages,-3);
-    $('edit').click();
+    $('catalog').click();$('edit').click();
     assert(!$('fit') && $('panel').querySelectorAll('.page-row').length===3,'page management');
     $('panel').querySelectorAll('.tabs button')[1].click();
     $('panel').querySelector('.cancel').click();
     assert(at===0 && !dirty && current().name==='Page0','cancel moved page');
-    $('edit').click();
+    $('catalog').click();$('edit').click();
     const title='展示 & 测试 <标签>';
     $('panel').querySelector('input').value=title;
     $('panel').querySelector('.primary').click();
