@@ -387,8 +387,8 @@ function help() {
   }
   para('在预览画面或放映画面上滚动鼠标滚轮即可翻页。放映时按 B 或 W 临时遮屏，再按一次恢复。笔迹在退出放映时清除。');
   para('可多选图片或自包含 HTML，支持导入本播放器导出的多页演示。交互 HTML 在隔离窗口内运行，外部依赖需要提前内嵌。请使用可信文件。');
-  para('Windows 版优先调用本机 PowerPoint 生成高清静态页。无法调用时使用兼容预览。两种模式均不播放原稿动画和音视频。');
-  para('AI 演示实验室 · Windows 播放器 0.3.0');
+  para('PPTX 由内置的 PPTXjs 离线渲染。支持母版、分组和中文字体。缺少原字体时会替换，复杂图表可能有差异，原生动画和音视频暂不播放。');
+  para('AI 演示实验室 · Windows 播放器 0.4.0');
 }
 function closeMenu() {
   $('menu').hidden=true;
@@ -504,17 +504,14 @@ function dataURL(blob) {
 async function parseFiles(files) {
   if (files.length>150 || files.reduce((v,f)=>v+f.size,0)>100*1024*1024)
     throw Error('每次最多导入 150 个文件，合计不超过 100 MB。');
-    const pages=[];let ppt=false,compatible=false,savedTitle='';
+    const pages=[];let ppt=false, savedTitle='';
     for (const file of files) {
       const name=file.name.replace(/\.[^.]+$/,'');
       if (/\.pptx$/i.test(file.name)) {
-        toast('正在准备 PowerPoint 高清预览…',35000);
-        const native=await officePages(file,(n,count)=>toast('PowerPoint 高清预览 · '+n+' / '+count,35000));
-        if(native) pages.push(...native);
-        else {
-          compatible=true;
-          pages.push(...await readPptx(file,n=>toast('正在生成兼容预览 · 第 '+n+' 页',120000)));
-        }
+        toast('正在读取 PPTX…',120000);
+        const slides=await readPptx(file,n=>toast('正在排版 · 第 '+n+' 页',120000));
+        if(slides.some(s=>s.kind==='image')) pages.basic=true;
+        pages.push(...slides);
         ppt=true;
       } else if (/\.html?$/i.test(file.name)) {
         const src=await file.text();
@@ -532,7 +529,7 @@ async function parseFiles(files) {
       } else throw new Error('请导入 HTML、PPTX、PNG、JPG、WebP 或 GIF 文件。');
     }
     if (!pages.length) throw new Error('没有找到可预览的页面。');
-    return {pages,ppt,compatible,savedTitle};
+    return {pages,ppt,savedTitle};
 }
 async function loadFiles(files,target) {
   if (!files.length || busy) return;
@@ -540,7 +537,7 @@ async function loadFiles(files,target) {
   busy=true;
   try {
     toast('正在读取本地文件…',120000);
-    const {pages,ppt,compatible,savedTitle}=await parseFiles(files);
+    const {pages,ppt,savedTitle}=await parseFiles(files);
     if(pages.length+(target===-2||target>=0?deck.pages.length-(target>=0?1:0):0)>200)
       throw new Error('单个演示最多支持 200 页。');
     let start=0;
@@ -554,9 +551,7 @@ async function loadFiles(files,target) {
         {id,type,filename:files.length>1?filename+' 等 '+files.length+' 个文件':filename});
     }
     if (target===-2 || target>=0) {markEdited();refresh(start)}
-    if(compatible)toast('已使用兼容预览 · 未能调用 PowerPoint，复杂版式可能有差异。',6000);
-    else if(ppt)toast('PowerPoint 高清静态预览 · 已导入 '+pages.length+' 页',3800);
-    else toast('已导入 '+pages.length+' 页',1900);
+    toast(ppt&&pages.basic?'已使用简化预览，部分内容可能缺失。':ppt?'PPTX 已导入 · '+pages.length+' 页 · 静态放映':'已导入 '+pages.length+' 页',ppt?6000:1900);
   } catch(err) {toast(err.message||'无法读取文件',4800)}
   finally {busy=false}
 }

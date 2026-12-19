@@ -149,7 +149,7 @@ internal sealed class PlayerWindow : Form
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
-            core.Settings.IsWebMessageEnabled = true;
+            core.Settings.IsWebMessageEnabled = false;
             core.NewWindowRequested += (s,e) => { e.Handled = true; };
             core.PermissionRequested += (s,e) => { e.State = CoreWebView2PermissionState.Deny; };
             core.ContainsFullScreenElementChanged += (s,e) => ToggleFullscreen(core.ContainsFullScreenElement);
@@ -158,7 +158,6 @@ internal sealed class PlayerWindow : Form
             core.SetVirtualHostNameToFolderMapping(host, Path.GetDirectoryName(page),
                 CoreWebView2HostResourceAccessKind.Deny);
             Uri allowed = new Uri("https://" + host + "/Player.html");
-            new OfficePreview(this,core,allowed);
             core.NavigationStarting += (s,e) => { if (new Uri(e.Uri) != allowed) e.Cancel = true; };
             core.DownloadStarting += (s,e) => {
                 if (!e.DownloadOperation.Uri.StartsWith("blob:", StringComparison.OrdinalIgnoreCase)) {

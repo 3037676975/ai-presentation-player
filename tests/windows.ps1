@@ -27,3 +27,12 @@ if ($again.ExitCode -ne 0) {
     throw "History test failed with $($again.ExitCode)"
 }
 Write-Host 'History and the last slide survived an EXE restart.'
+
+Write-Host 'Checking the independent Lite executable'
+$small = Start-Process "$pwd\dist\AI-Presentation-Player-Lite.exe" -ArgumentList '--smoke-test' -WorkingDirectory $pwd -PassThru
+if (!$small.WaitForExit(60000)) { $small.Kill(); throw 'Lite timeout' }
+if ($small.ExitCode -ne 0) {
+    if (Test-Path smoke-error.log) {Get-Content smoke-error.log}
+    throw "Lite exited with $($small.ExitCode)"
+}
+Write-Host 'Lite offline PPTX import and navigation passed.'

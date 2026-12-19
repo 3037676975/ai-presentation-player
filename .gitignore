@@ -6,3 +6,4 @@ test-out/
 preview.jpg
 
 examples/output/
+node_modules/

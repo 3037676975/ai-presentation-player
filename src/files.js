@@ -2,6 +2,7 @@
 const bundled=document.getElementById('bundled');
 const library=bundled ? JSON.parse(bundled.textContent) : null;
 bundled?.remove();
+const liteEdition=library && !library.templates.Sanxingdui;
 const recentLimit=20;
 let source=null, currentRecord=null, database, pendingHistory=Promise.resolve(), shelfVersion=0;
 const localFallback=new Map();
@@ -12,7 +13,7 @@ function sampleDeck(id) {
 }
 function openDB() {
   if (!database) database=new Promise((resolve,reject)=>{
-    const request=indexedDB.open('ai-presentation-player-recent',1);
+    const request=indexedDB.open(liteEdition?'ai-presentation-player-lite':'ai-presentation-player-recent',1);
     request.onupgradeneeded=()=>{
       const db=request.result;
       db.createObjectStore('items',{keyPath:'id'});
@@ -194,18 +195,20 @@ function showFiles() {
 }
 function initFiles(){
   if(!library){$('myFiles').hidden=true;return}
+  if(liteEdition) $('examples').closest('.file-section').hidden=true;
   $('myFiles').onclick=showFiles;
   $('filesImport').onclick=()=>pick();
   $('backToDeck').onclick=()=>{
     showWorkspace();document.title=deck.title+' · AI 演示实验室';
   };
-  $('clearHistory').onclick=()=>confirmAction('清空播放记录','移除本机的播放记录和缓存副本，保留原文件和两个演示案例。','清空记录',async()=>{
+  $('clearHistory').onclick=()=>confirmAction('清空播放记录','移除本机的播放记录和缓存副本，保留原文件。','清空记录',async()=>{
     await queueHistory(()=>forget());await renderHistory();
   });
 }
 
 // Only the application receives a first-open tour. Exported decks open directly.
 function startPlayer() {
+  if(liteEdition) return showFiles();
   const key='presentation.intro.seen';
   try { if(localStorage.getItem(key)) return showFiles() } catch {}
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;

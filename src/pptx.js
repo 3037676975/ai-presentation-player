@@ -1,49 +1,4 @@
 'use strict';
-// WebView2 transports a File capability, never an untrusted pathname. Keep
-// importing via the local OOXML renderer when PowerPoint cannot be used.
-async function officePages(file,progress,host=globalThis.chrome?.webview) {
-  if(!host?.postMessageWithAdditionalObjects) return null;
-  const key='pptx:'+Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('');
-  return new Promise(resolve=>{
-    const pages=[];
-    let expected=0,timer,closed=false,chain=Promise.resolve(),total=0;
-    function finish(result){
-      if(closed)return;
-      closed=true;clearTimeout(timer);host.removeEventListener('message',receive);resolve(result);
-    }
-    function arm(){clearTimeout(timer);timer=setTimeout(()=>finish(null),30000)}
-    async function consume(message){
-      if(closed)return;
-      const [,kind,num,count,width,height,payload]=message.split('|');
-      if(kind==='done')return finish(expected && pages.length===expected ? pages : null);
-      if(kind!=='slide' || +num!==pages.length+1 || !Number.isInteger(+count) || +count<1 || +count>150 ||
-          (expected && expected!==+count) || +num>+count || !(+width>0 && +height>0) ||
-          !payload?.startsWith('iVBORw0KGgo')) return finish(null);
-      expected=+count;
-      progress(+num,expected);
-      let src='data:image/png;base64,'+payload;
-      if(src.length>Math.min(5600000,Math.floor(114*1024*1024/expected))){
-        const img=new Image();
-        img.src=src;await img.decode();
-        const raster=document.createElement('canvas');
-        raster.width=img.naturalWidth;raster.height=img.naturalHeight;
-        raster.getContext('2d').drawImage(img,0,0);
-        src=raster.toDataURL('image/webp',.97);
-        raster.width=raster.height=0;
-      }
-      if((total+=src.length)>120*1024*1024) return finish(null);
-      pages.push({name:'第 '+num+' 页',kind:'image',ratio:+width/+height,src});
-    }
-    function receive(event){
-      if(typeof event.data!=='string'||!event.data.startsWith(key+'|'))return;
-      arm();
-      chain=chain.then(()=>consume(event.data)).catch(()=>finish(null));
-    }
-    host.addEventListener('message',receive);
-    try{arm();host.postMessageWithAdditionalObjects(key,[file])}catch{finish(null)}
-  });
-}
-
 // Compact, offline OOXML preview. We read only presentation parts and embedded raster pictures.
 async function archive(file) {
   const bytes=new Uint8Array(await file.arrayBuffer()), view=new DataView(bytes.buffer);
@@ -86,7 +41,7 @@ async function archive(file) {
     return out;
   };
 }
-async function readPptx(file,progress) {
+async function basicPptx(file,progress) {
   const get=await archive(file);
   const all=(n,key)=>n?Array.from(n.getElementsByTagNameNS('*',key)):[];
   const one=(n,key)=>n?.getElementsByTagNameNS('*',key)[0];

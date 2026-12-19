@@ -2,7 +2,7 @@ name: Windows player
 on:
   push:
     branches: [main]
-    paths: ['examples/**', 'src/**', 'windows/**', 'build.py', 'tests/**', 'VERSION']
+    paths: ['examples/**', 'src/**', 'windows/**', 'build.py', 'build-renderer.cjs', 'package*.json', 'tests/**', 'VERSION']
   workflow_dispatch:
     inputs:
       publish:
@@ -24,8 +24,8 @@ jobs:
         run: ./tests/windows.ps1
       - name: Test both example decks in Chrome
         run: |
-          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
-          if ($LASTEXITCODE) { throw 'Test dependency install failed' }
+          node tests/pptx.cjs
+          if ($LASTEXITCODE) { throw 'PPTX rendering failed' }
           node tests/examples.cjs
       - uses: actions/upload-artifact@v4
         if: always()

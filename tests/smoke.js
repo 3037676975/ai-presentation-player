@@ -2,6 +2,18 @@
 (async () => {
   const assert=(condition, message)=>{if (!condition) throw new Error(message)};
   try {
+    const checkRenderer=async()=>{
+      const input=Uint8Array.from(atob('__TEST_PPTX__'),x=>x.charCodeAt(0));
+      await loadFiles([new File([input],'layout.pptx')],-3);
+      assert(current().name==='中文标题2'&&current().kind==='html'&&current().src.includes('pptxjs')&&
+        current().src.includes('Microsoft YaHei')&&current().src.includes('data:image/png;base64,'),'offline OOXML rendering');
+    };
+    if(liteEdition){
+      assert(!$('files').hidden && $('examples').children.length===0,'Lite startup');
+      await checkRenderer();go(1);
+      assert(current().name==='中文标题1','Lite navigation');
+      document.body.dataset.testResult='passed';return;
+    }
     if (window.verifyRestart) {
       assert(!$('files').hidden && !$('welcome'), 'startup repeated on relaunch');
       const rows=await historyList();
@@ -92,21 +104,9 @@
     const saved=new File([html],'导出.html',{type:'text/html'});
     await loadFiles([saved],-3);
     assert(deck.pages.length===3&&current().name==='Page0','export round trip');
+    await checkRenderer();
     // Minimal deflated OOXML fixture with the order 2,1 to catch sorting by filename.
     const fixture = Uint8Array.from(atob('UEsDBBQAAAAIANsOk13Nq1ExagAAAKsAAAAUAAAAcHB0L3ByZXNlbnRhdGlvbi54bWyzKbAqKEotTs0rSSzJzM9TqMjNySu2KrBVKi3KsypQgvKLIPwiJTubAqvinBTPFJ/iEjhbocgqM8VWqcgzxUhJH4uoIUhUH0NjcJVCcoWtkqGRoaWRgYGBkkJypa2SmYWpBYgD0YHsNDsAUEsDBBQAAAAIANsOk12MIIPVQgAAAIcAAAAfAAAAcHB0L19yZWxzL3ByZXNlbnRhdGlvbi54bWwucmVsc7MJSs1JLMnMzyvOyCwotrNB5ip4ptgqFXmmGCophCQWpaeW2CoV52SmpBbrgylDvYrcHCV97HqMsOsxgunRR7UXAFBLAwQUAAAACADbDpNdENhg1YwAAADiAAAAFQAAAHBwdC9zbGlkZXMvc2xpZGUxLnhtbLMpsCrOSVGoyM3JK7YqsFUqLcqzKlCC8hMh/EQlO5sCq+TgnBQQXVwQUpSaCmGByLyy4IKAIggLQhdkKJRUFqTaKpVkluSkKunb2ejDJPWR1RcDaX0Qo6TCKT+l0s4m0aoARBSBiBK7l4taXizvMLTRB3FAZBGYLACbAtOiD3GGPsJd+jCn6oO9ZgcAUEsDBBQAAAAIANsOk117KS+PjAAAAOIAAAAVAAAAcHB0L3NsaWRlcy9zbGlkZTIueG1ssymwKs5JUajIzckrtiqwVSotyrMqUILyEyH8RCU7mwKr5OCcFBBdXBBSlJoKYYHIvLLggoAiCAtCF2QolFQWpNoqlWSW5KQq6dvZ6MMk9ZHVFwNpfRCjpMIpP6XSzibRqgBEFIGIEruXi1peLO8wstEHcUBkEZgsAJsC06IPcYY+wl36MKfqg71mBwBQSwECFAMUAAAACADbDpNdzatRMWoAAACrAAAAFAAAAAAAAAAAAAAAgAEAAAAAcHB0L3ByZXNlbnRhdGlvbi54bWxQSwECFAMUAAAACADbDpNdjCCD1UIAAACHAAAAHwAAAAAAAAAAAAAAgAGcAAAAcHB0L19yZWxzL3ByZXNlbnRhdGlvbi54bWwucmVsc1BLAQIUAxQAAAAIANsOk10Q2GDVjAAAAOIAAAAVAAAAAAAAAAAAAACAARsBAABwcHQvc2xpZGVzL3NsaWRlMS54bWxQSwECFAMUAAAACADbDpNdeykvj4wAAADiAAAAFQAAAAAAAAAAAAAAgAHaAQAAcHB0L3NsaWRlcy9zbGlkZTIueG1sUEsFBgAAAAAEAAQAFQEAAJkCAAAAAA=='),c=>c.charCodeAt(0));
-    // Simulate PowerPoint's ordered PNG replies without requiring Office on the CI runner.
-    const png=await dataURL(new File([image],'render.png',{type:'image/png'}));
-    const host=new EventTarget();
-    const picked=new File([fixture],'sample.pptx');
-    host.postMessageWithAdditionalObjects=(request,files)=>{
-      assert(files.length===1 && files[0]===picked,'file capability');
-      for(const msg of ['slide|1|2|2560|1440|'+png.split(',')[1],'slide|2|2|2560|1440|'+png.split(',')[1],'done'])
-        host.dispatchEvent(new MessageEvent('message',{data:request+'|'+msg}));
-    };
-    const office=await officePages(picked,()=>{},host);
-    assert(office?.length===2 && office.every(p=>p.src===png && p.ratio===16/9),'Office PNG messages');
-    host.postMessageWithAdditionalObjects=request=>host.dispatchEvent(new MessageEvent('message',{data:request+'|failed'}));
-    assert(await officePages(picked,()=>{},host)===null,'Office failure fallback');
     await loadFiles([new File([fixture],'基础.pptx')],-3);
     assert(deck.pages.length===2&&current().name==='预览2'&&deck.pages[1].name==='预览1','PPTX slide order');
     assert(current().src.startsWith('data:image/'),'PPTX image');
