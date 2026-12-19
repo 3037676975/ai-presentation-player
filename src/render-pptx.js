@@ -67,7 +67,7 @@ const pptxPages=(()=>{
     if(!metadata.length)return;
     const props=first(shape,'bodyPr'),inheritedPr=first(inherited(layout,shape),'bodyPr');
     const inset=(side,def)=>Number(attr(props,side)||attr(inheritedPr,side)||def)/9525;
-    root.style.padding=[inset('tIns',45720),inset('rIns',91440),inset('bIns',45720),inset('lIns',91440)].map(n=>n+'px').join(' ');
+    if(shape.localName==='sp')root.style.padding=[inset('tIns',45720),inset('rIns',91440),inset('bIns',45720),inset('lIns',91440)].map(n=>n+'px').join(' ');
     for(const para of root.querySelectorAll('.slide-prgrph')){
       para.style.width='100%';
       if(para.childElementCount===1 && para.firstElementChild.localName==='div'){
@@ -93,6 +93,30 @@ const pptxPages=(()=>{
       else if(bold!=null||chinese)span.style.fontWeight='400';
       if(chinese)span.style.lineHeight='1.16';
     });
+  }
+  function formatTables(root,doc,theme){
+    for(const frame of all(doc,'graphicFrame')){
+      const table=first(frame,'tbl'),id=idOf(frame);
+      if(!table||!/^\d+$/.test(id)) continue;
+      const target=root.querySelector('[data-shape-id="'+id+'"] table');
+      if(!target)continue;
+      const rows=all(table,'tr');
+      for(const cell of target.querySelectorAll('td')){
+        const [row,col]=cell.getAttribute('data-row')?.split(',').map(Number) || [cell.parentElement.rowIndex,cell.cellIndex];
+        const tc=all(rows[row],'tc')[col];
+        if(tc)formatRuns(cell,tc,null,null,theme);
+      }
+    }
+  }
+  function fallbackFonts(root){
+    // Also cover runs emitted directly from the master and SVG chart labels.
+    for(const node of root.querySelectorAll('.text-block,svg text,svg tspan')){
+      const family=node.style.fontFamily || node.getAttribute('font-family') || '';
+      if(/(^|,)\s*(sans-serif|serif|monospace|system-ui)\s*$/i.test(family))continue;
+      node.style.fontFamily=(family&&family!=='inherit'?family+',':'')+'"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      if(node.style.fontWeight==='inherit' && /[\u3400-\u9fff]/.test(node.textContent))
+        node.style.fontWeight='400';
+    }
   }
   // PPTXjs handles translation and rotation. Also apply the child coordinate
   // scale for resized groups, including groups nested inside another group.
@@ -210,6 +234,8 @@ const pptxPages=(()=>{
         if(target)formatRuns(target,shape,layout,master,theme);
         if(!name&&['title','ctrTitle'].includes(attr(getPh(shape),'type')))name=nameOf(shape).slice(0,30);
       }
+      formatTables(root,doc,theme);
+      fallbackFonts(root);
       const src=pageHtml(root,width,height,css);
       if((bytes+=src.length)>120*1024*1024)throw Error('预览数据过大，请分批导入。');
       pages.push({name:name||'第 '+info.number+' 页',kind:'html',src,ratio:width/height});

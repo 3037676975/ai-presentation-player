@@ -28,8 +28,12 @@ const fixture=require('./fixture.cjs');
         return [img.style.width,img.style.left,img.parentElement.style.opacity];
       });
       assert.deepEqual(picture,['125%','-12.5%','0.8']);
-      await live.locator('.text-block').waitFor();
-      const state=await live.locator('.text-block').evaluate(n=>{
+      const cell=live.getByText('表格单元格',{exact:true});
+      await cell.waitFor({state:'visible'});
+      const fallback=await cell.evaluate(n=>getComputedStyle(n).fontFamily);
+      assert.match(fallback,/SimSun/);assert.match(fallback,/serif/);
+      await live.locator('.group .text-block').waitFor();
+      const state=await live.locator('.group .text-block').evaluate(n=>{
         const s=getComputedStyle(n),r=n.closest('.content').getBoundingClientRect();
         const img=[...document.querySelectorAll('div')].find(d=>d.style.backgroundImage.startsWith('url("data:image/'));
         return {weight:s.fontWeight,font:s.fontFamily,size:s.fontSize,opacity:img?.style.opacity,
@@ -54,6 +58,6 @@ const fixture=require('./fixture.cjs');
     await page.goto(pathToFileURL('.cache/export-test.html').href);
     await check();
     assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
-    console.log('Lite: offline PPTX order, master opacity, CJK weight, group bounds, playback and HTML export passed.');
+    console.log('Lite: offline PPTX order, master opacity, CJK weight and table fonts, group bounds, playback and HTML export passed.');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
